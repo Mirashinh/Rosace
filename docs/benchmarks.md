@@ -177,3 +177,22 @@ Keeping some of the band does not help: Guitab learned from solo guitar only. No
 rather than mistimed (3% are 50 to 150 ms off). A cleaner separator is the most promising step.
 MVSEP reports 9.05 dB for BS-RoFormer SW on guitar and 5.22 dB for this Demucs, hence the 3.8 dB.
 The last row is a simulation with that much less error, not a test of that model.
+
+## BS-RoFormer SW against Demucs
+
+Tried in a temporary folder and **not part of the app**: its licence is unclear. Checkpoint
+`24e7d35e…`, model code from Music-Source-Separation-Training `749d161` (MIT).
+
+| Known guitar, 8 dB below the band | Guitar SDR | Notes found | Right | F1 |
+|---|---|---|---|---|
+| Demucs | 10.2 dB | 67% | 75% | 0.71 |
+| BS-RoFormer SW | 14.5 dB | 73% | 88% | 0.80 |
+| BS-RoFormer SW, threshold 0.35 | | 80% | 84% | 0.82 |
+
+At 3 dB below the band F1 goes from 0.78 to 0.85. Mixing the band back in at -30 dB does not help.
+The model needs 139 s for a 204 s song on MPS, against about 10 s for Demucs.
+
+"Risk It All" went from 1019 to 643 notes, and 518 old notes disappeared. At the pitch of 334 of
+them another instrument is louder than the guitar, mostly after 1:00 when more instruments join, so
+they were probably not guitar. At the other 184 the guitar is the loudest: some of those may be
+real notes that are now missing.
