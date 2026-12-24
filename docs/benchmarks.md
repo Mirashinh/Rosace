@@ -155,3 +155,25 @@ right. Code `b2537dc`, weights `883d88c`, threshold 0.45 (the model's own).
 It takes about 3 s, and MPS and CPU give identical notes. Transcribe the separated guitar, not the
 full recording. "Clearly present" means over 6 dB louder than the neighbouring semitones. An octave
 error can pass both pitch checks, and none of them tests the choice of string.
+
+**Judged by ear by the project owner: not good enough.** Many notes are missing and the rhythm is
+not always right.
+
+## What separation costs Guitab
+
+A solo guitar recording was mixed with a band without guitar, so the guitar is known. The reference
+is what Guitab hears in the clean guitar (601 notes in 120 s). This isolates the loss caused by the
+band and by separation; Guitab's own mistakes on clean guitar come on top.
+
+| Guitar 8 dB below the band, as in "Risk It All" | Found | Right | F1 |
+|---|---|---|---|
+| Demucs guitar | 67% | 75% | 0.71 |
+| Same, threshold 0.25 instead of 0.45 | 77% | 53% | 0.63 |
+| Guitar made louder: the rest at -24 / -18 / -12 dB | 67 / 63 / 56% | 65 / 54 / 43% | 0.66 / 0.58 / 0.48 |
+| Full mix | 26% | 22% | 0.24 |
+| Simulated separator, 3.8 dB cleaner than Demucs | 82% | 88% | 0.85 |
+
+Keeping some of the band does not help: Guitab learned from solo guitar only. Notes are missing
+rather than mistimed (3% are 50 to 150 ms off). A cleaner separator is the most promising step.
+MVSEP reports 9.05 dB for BS-RoFormer SW on guitar and 5.22 dB for this Demucs, hence the 3.8 dB.
+The last row is a simulation with that much less error, not a test of that model.

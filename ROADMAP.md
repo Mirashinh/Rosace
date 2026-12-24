@@ -43,7 +43,8 @@
 - [ ] Compare BTC-CL with 2E1D, if the chords disappoint
 
 ## Next: Milestone 4, tablature
-- [x] Trial of Guitab on one separated guitar: good enough to continue
+- [x] Trial of Guitab on one separated guitar: by ear, too many notes missing
+- [ ] Improve the notes first: a cleaner separator, MuScriptor on the full mix, or fine-tuning Guitab
 - [ ] Guitab E25 adapter, from the original recording or the guitar stem
 - [ ] alphaTab as a renderer following our clock; its synthesizer stays off
 - [ ] **Three views: Chords, Tabs, Both. The chord grid stays.**
