@@ -1,0 +1,25 @@
+# Recordings, model weights and generated artifacts never enter Git
+/data/
+/weights/
+*.ckpt
+*.pth
+*.pt
+*.safetensors
+*.onnx
+
+# Dependencies and builds
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
+
+# Local
+.DS_Store
+.env
+.env.*
+.claude/settings.local.json
