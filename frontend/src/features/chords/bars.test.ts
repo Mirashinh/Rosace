@@ -29,3 +29,8 @@ it('never drops a chord, however short', () => {
   const chords = song(['C', 0], ['D', 0.95], ['E', 1.02], ['C', 1.1], ['F', 2]);
   expect(labels(chords)).toEqual([['C', 'D', 'E', 'C'], ['F'], ['(F)']]);
 });
+
+it('shows one rest per silence, and again in the next bar', () => {
+  const bars = layOutBars(measures, song(['C', 0]), beats, new Set([0.5, 1.5, 2.5, 3, 3.5, 4, 4.5]));
+  expect(bars.map((bar) => bar.rests)).toEqual([[1, 3], [1], [0]]);
+});

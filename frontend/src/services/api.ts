@@ -4,7 +4,7 @@ import type {
   ChordAnalysis,
   Health,
   Job,
-  Smoothing,
+  ChordLevel,
   Song,
 } from '../types/music';
 
@@ -50,11 +50,16 @@ export const api = {
     if (!response.ok) throw new Error('The waveform could not be read');
     return new Int8Array(await response.arrayBuffer());
   },
-  beats: (id: string) => request<BeatAnalysis | null>(`/songs/${id}/beats`),
-  chords: (id: string, smoothing: Smoothing) =>
-    request<ChordAnalysis | null>(`/songs/${id}/chords?smoothing=${smoothing}`),
+  beats: (id: string, steady: boolean) =>
+    request<BeatAnalysis | null>(`/songs/${id}/beats?steady=${steady}`),
+  chords: (id: string, level: ChordLevel) =>
+    request<ChordAnalysis | null>(`/songs/${id}/chords?level=${level}`),
   jobs: (id: string) => request<Job[]>(`/songs/${id}/jobs`),
-  analyze: (id: string, kinds: AnalysisKind[], force = false) =>
-    request<Job[]>(`/songs/${id}/analyze`, send('POST', { kinds, force })),
+  /** Without a model, the song keeps the one it uses. */
+  analyze: (
+    id: string,
+    kinds: AnalysisKind[],
+    options: { force?: boolean; models?: Partial<Record<AnalysisKind, string>> } = {},
+  ) => request<Job[]>(`/songs/${id}/analyze`, send('POST', { kinds, ...options })),
   cancel: (jobId: string) => request<Job>(`/jobs/${jobId}/cancel`, { method: 'POST' }),
 };

@@ -11,6 +11,8 @@ export interface BarChord {
 
 export interface Bar extends Measure {
   chords: BarChord[];
+  /** Beats of this bar, counted from 0, on which a silence starts or carries over. */
+  rests: number[];
 }
 
 const EPSILON = 0.001;
@@ -23,7 +25,12 @@ const EPSILON = 0.001;
  * Only this layout is rounded: the timeline, the active chord and the stored
  * analysis keep the detected times.
  */
-export function layOutBars(measures: Measure[], chords: ChordEvent[], beats: BeatEvent[]): Bar[] {
+export function layOutBars(
+  measures: Measure[],
+  chords: ChordEvent[],
+  beats: BeatEvent[],
+  silent: ReadonlySet<number> = new Set(),
+): Bar[] {
   const placed = chords.map((chord) => ({ chord, at: snapToBeat(chord.start, beats) }));
   let next = 0;
   return measures.map((measure) => {
@@ -37,6 +44,11 @@ export function layOutBars(measures: Measure[], chords: ChordEvent[], beats: Bea
     }
     const startsOpen = inside.length === 0 || inside[0]!.offset > EPSILON;
     if (held && startsOpen) inside.unshift({ chord: held.chord, offset: 0, held: true });
-    return { ...measure, chords: inside };
+    const rests = beats
+      .filter((b) => b.time >= measure.start - EPSILON && b.time < measure.end - EPSILON)
+      .flatMap((beat, i, bar) =>
+        silent.has(beat.time) && !(i > 0 && silent.has(bar[i - 1]!.time)) ? [i] : [],
+      );
+    return { ...measure, chords: inside, rests };
   });
 }

@@ -1,7 +1,7 @@
 # Measurements
 
-MacBook Pro M5, 24 GB. These are costs and timing checks on **nonmusical test signals**.
-No accuracy on real music has been measured yet.
+MacBook Pro M5, 24 GB. Except for the last section, these are costs and timing checks on
+**nonmusical test signals**. No accuracy on real music has been measured yet.
 
 ## Analysis, 100 s of audio, through the app
 
@@ -27,9 +27,79 @@ several seconds slower while librosa compiles itself.
 | Beats on clicks at 96 and 120 BPM | all found, 15-20 ms late (model grid: 20 ms) |
 | Chord changes at 29 known times | median error -8 ms, frames 99.4 % as expected |
 | Playback clock against rendered sound, 0.5x to 1x | within 1 ms, also after seeks and loops |
+| Metronome against recorded output, 0.5x to 1x and looped | on the detected beat within about 1 ms (detection itself was 5-20 ms late) |
 | Pitch of a 440 Hz tone | 440.3 Hz at 1.5x, 440.7 at 0.5x, 441.4 at 0.25x (5 cents) |
 | Six stereo stems through one stretch node | 5.6 % of one core |
 
 ## Real recordings
 
-None yet. Add: song, duration, times above, tempo and meter correct?, chords judged by ear.
+Two songs, 2026-12-24. Nobody has compared them with a chart or judged them by ear yet, so
+the lower table shows how *consistent* the output is, not how *correct*.
+
+| | A: steady, swing, 252 s | B: soft and freely timed, 361 s |
+|---|---|---|
+| Beat This!: load + process, memory | 0.4 + 1.5 s, 581 MB | 1.3 + 2.2 s, 722 MB |
+| ChordMini: load + process, memory | 0.4 + 1.1 s, 682 MB | 0.4 + 2.3 s, 815 MB |
+
+| | A | B |
+|---|---|---|
+| Typical tempo, 10th to 90th percentile | 204 BPM, 203-205 | 92 BPM, 81-97 |
+| Full bars with the usual 4 beats | 90 % | 51 % |
+| Raw chords, Standard, Simple, Beginner | 271, 164, 149, 83 | 177, 126, 89, 77 |
+
+- A: bars are regular from about 0:30 to 3:50. The intro and ending have doubled beats.
+- B: 1:30 to 3:20 is mostly regular. The intro is tracked at about 60 BPM and later parts at
+  85-97. From about 4:00 to 5:00 many bars have 2 beats while chords last about 8 beats, which
+  suggests half bars. No beats at all between 4:52 and 5:01.
+- B exposed a bug: a window with half short and half long beat gaps gave an undefined tempo and
+  hid the "tempo varies" flag. Fixed in `_typical_gap`, with a test.
+
+### Beat This! small0 or final0
+
+Same two songs, same adapter, CPU, one process per run. No ground truth: "irregular" means a bar
+without the song's usual 4 beats, which could in principle be genuine.
+
+| | A, small0 | A, final0 | B, small0 | B, final0 |
+|---|---|---|---|---|
+| Irregular bars, main part (A 0:30-3:55, B 1:00-4:50) | **0 of 174** | 19 of 184 | 32 of 101 | **6 of 91** |
+| Usual 4 beats, whole song | 90 % | 80 % | 51 % | 73 % |
+| Uneven beat gaps, whole song | 43 | 20 | 52 | 23 |
+| Chord changes on a bar start (chance) | 57 % (24 %) | 59 % (27 %) | 30 % (13 %) | 34 % (12 %) |
+| Processing time, memory | 1.5 s, 573 MB | 2.2 s, 736 MB | 2.1 s, 688 MB | 3.1 s, 855 MB |
+
+- final0 repairs nearly all the half bars in B from 4:00 to 5:00.
+- final0 adds runs of 2-beat bars in A at 1:53-1:59 and 3:28-3:40. They come in pairs that fill
+  a normal bar, so they are probably half bars. Its downbeat scores there are only 0.5-0.8.
+- Tempo barely differs (A 204 and 204 BPM, B 92 and 92). Neither settles 102 or 204 for A.
+- Neither handles the free intro and ending of B, or finds beats from 4:52 to 5:01.
+- MPS gives final0 the same beat and downbeat counts, and saves about a second on B.
+
+### Steady beats, before and after
+
+Same songs. "Usual" is the share of full bars with 4 beats: regularity, not correctness. The ratio
+says how much more often chord changes (another model) fall on a bar line than by chance.
+
+| | Usual, detected | Usual, steady | Ratio, detected | Ratio, steady |
+|---|---|---|---|---|
+| A, small0 | 90 % | 99 % | 2.5 | 2.4 |
+| A, final0 | 80 % | 96 % | 2.4 | 2.4 |
+| B, small0 | 51 % | 91 % | 2.4 | 2.8 |
+| B, final0 | 73 % | 95 % | 2.9 | 3.2 |
+
+The shortest gap between beats goes from 0.08 s to 0.22 s in A and 0.42 s in B.
+
+Counting through silences came later. A third song (soft pop, 204 s) has one of about 5 s: it was a
+2-beat bar and is now the end of one bar and a whole one, at the same places with both models, and
+all its full bars have 4 beats. B with small0 went from 91 % to 88 %, B with final0 from 95 % to
+96 %; A is unchanged.
+
+### Even click
+
+Distance between the even click and the detected beats, and how much the click interval changes from
+one beat to the next (median).
+
+| | Sections | Distance, median | Distance, 95 % below | Interval change, played | even |
+|---|---|---|---|---|---|
+| A | 5 | 8 ms | 34 ms | 20 ms | under 1 ms |
+| B, final0 | 16 | 32 ms | 97 ms | 20 ms | under 1 ms |
+| Third song, final0 | 3 | 14 ms | 57 ms | 20 ms | under 1 ms |

@@ -31,7 +31,9 @@ def build_beats(
             BeatEvent(
                 time=float(time),
                 position=position,
-                confidence=None if confidence is None else float(confidence[i]),
+                confidence=None
+                if confidence is None or np.isnan(confidence[i])
+                else float(confidence[i]),
             )
         )
     return events
@@ -75,7 +77,8 @@ def _typical_gap(gaps: np.ndarray) -> float | None:
     gaps = gaps[gaps > MIN_BEAT_GAP]
     if len(gaps) == 0:
         return None
-    median = np.median(gaps)
+    # An actual gap, not the midpoint of two: that can be far from every gap.
+    median = np.percentile(gaps, 50, method="lower")
     return float(gaps[np.abs(gaps - median) <= 0.15 * median].mean())
 
 

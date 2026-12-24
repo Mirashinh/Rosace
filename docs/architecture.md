@@ -41,8 +41,8 @@ the display waits for the moment they become audible.
 
 | Stored, never changed | Computed on request |
 |---|---|
-| beat and downbeat times, frame logits | measures, meter, tempo |
-| 170 chord scores per 93 ms frame | chords at each smoothing level |
+| beat and downbeat times, frame logits | steady beats, measures, meter, tempo map |
+| 170 chord scores per 93 ms frame | chords at each level (Standard, Simple, Beginner) |
 
 The chord *grid* also places each chord on its nearest beat, as written charts do. The
 timeline and the active chord keep the detected times.

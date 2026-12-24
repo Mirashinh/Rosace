@@ -8,6 +8,7 @@ from .base import AnalysisKind, ModelSpec, WeightFile
 
 _CHORDMINI_COMMIT = "aa6e3a8d7b017f082fd2aaff9329d5c26af49c03"
 
+# The first model of each kind is the default, and the interface lists them in this order.
 MODELS: dict[str, ModelSpec] = {
     spec.id: spec
     for spec in [
@@ -24,6 +25,25 @@ MODELS: dict[str, ModelSpec] = {
                 filename="beat_this-small0.ckpt",
                 sha256="6074be2c4d490c5f6101fcc374a1ec72ae93456e23bb6019783b849f5dc7d47b",
                 size_bytes=8_451_101,
+            ),
+            code_license="MIT",
+            weights_license="MIT",
+            homepage="https://github.com/CPJKU/beat_this",
+            device="cpu",
+        ),
+        ModelSpec(
+            id="beat-this-final0",
+            kind="beats",
+            name="Beat This! large",
+            description="Slower. Worth trying when the bars look wrong; not better on every song.",
+            adapter="guitar_ai.models.beat_this:BeatThisTracker",
+            version="1.1.0",
+            adapter_version=1,
+            weights=WeightFile(
+                url="https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt",
+                filename="beat_this-final0.ckpt",
+                sha256="8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331",
+                size_bytes=81_058_141,
             ),
             code_license="MIT",
             weights_license="MIT",
@@ -54,8 +74,8 @@ MODELS: dict[str, ModelSpec] = {
 }
 
 DEFAULT_MODEL: dict[AnalysisKind, str] = {
-    "beats": "beat-this-small0",
-    "chords": "chordmini-btc-cl",
+    kind: next(spec.id for spec in MODELS.values() if spec.kind == kind)
+    for kind in ("beats", "chords")
 }
 
 

@@ -34,10 +34,19 @@ librosa centres frame *i* on *i* x hop. Upstream labels it as starting there, wh
 frame (46 ms) late. A tone changing at known times showed 8 ms median error with the
 correction and 38 ms without.
 
-### 8. Smoothing is a view
-Required by the project owner. Raw scores are stored; levels are computed on request.
-Upstream deletes chords under half a second and leaves holes; we merge them into the longer
-neighbour, and only in the smoothed view.
+### 8. Chord levels are views
+Raw scores are stored and never modified; levels are computed on request. The interface offers
+Standard, Simple and Beginner. (Raw and Light were removed from it at the owner's request.)
+
+- **Standard** merges chords under half a second into the longer neighbour. Upstream deletes
+  them and leaves holes.
+- **Simple** averages scores inside each beat, then finds the most likely sequence in which every
+  chord lasts at least 2 beats and about 1 s (4 beats in fast songs), by dynamic programming.
+  In doubt, a change goes to the 1 of a bar rather than to the beat after it. Beginner does too.
+- **Beginner** does the same with about 2 s, after adding up the probabilities of each root's
+  major-like and minor-like chords. Diminished chords become minor, which is an approximation.
+
+The minimum durations and the cost of a change are choices, not calibrated values.
 
 ### 9. Tempo averages the intervals near the median
 Beat This! reports on a 20 ms grid, so the median alone reads 96 BPM as 97.
@@ -50,3 +59,37 @@ A PyTorch checkpoint can contain code. This mode refuses anything but tensors.
 
 ### 12. ffmpeg may only open four audio formats
 Playlist files can make ffmpeg read other files or URLs. A format allow-list prevents it.
+
+### 13. The beat model is a per-song choice
+Beat This! large had fewer irregular bars on one real song and more on another, so small stays the
+default. There is no separate setting: a song's model is the one behind the result it shows. A
+failed switch therefore changes nothing, running again keeps the model, and switching back reuses
+the stored run. The first model of each kind in `registry.py` is the default.
+
+### 14. Metronome clicks are planned on the audio clock
+Timers in a web page can be tens of milliseconds late. `PlaybackClock.crossings` works out when
+playback passes each beat, and `ClickTrack` hands those clicks to the audio thread up to 1.5 s
+ahead. Any seek, pause, loop or speed change withdraws the later ones and plans again. The clicks
+follow the detected beats, so they also follow their mistakes.
+
+### 15. Steady beats are a view too
+Models report some beats twice, under 0.2 s apart, and mark some bar lines wrongly. `steady.py`
+removes doubles, keeps counting through silences of up to 12 beats when the pulse is steady on both sides, and finds the most plausible bars
+for the whole song by dynamic programming over the model's own downbeat scores. A new meter needs
+support from several bars. "As detected" shows the untouched prediction.
+
+The costs are choices, not calibrated values. A 2/4 section inside a 4/4 song is read as 4/4,
+because the two cannot be told apart from beats alone.
+
+### 16. The metronome follows a tempo map, not each beat
+Beat This! has no notion of tempo: it marks frames 20 ms apart, so clicking on each beat wobbles.
+`tempo_map.py` fits an even pulse per section, or a gradual one, by dynamic programming with
+sections of at least 16 beats that start on a bar. The price is that the click may drift from a
+player who plays freely, so "As played" keeps the click on every detected beat. Beats per bar are
+counted, but the note value (2/4 or 2/8) is a matter of notation and cannot be heard.
+
+### 17. Rests are measured, not predicted
+Neither model reports silence: Beat This! finds beats and ChordMini keeps naming the last chord.
+`rests.ts` compares the loudness of each beat, from the waveform peaks, with the beats around it and
+shows a quarter rest from 14 dB below, once per silence and bar. That limit is a choice. It hears the whole mix, so a guitar
+resting while others play needs the separated stems of Milestone 3.

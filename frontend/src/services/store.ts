@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { AudioEngine, LoopRange } from '../audio/engine';
 import { MAX_RATE, MIN_RATE } from '../audio/engine';
 import { StretchEngine } from '../audio/stretchEngine';
+import { buildClicks } from '../lib/metronome';
 import { makeLoop, nextPosition, previousPosition } from '../lib/time';
 import type {
   AnalysisKind,
@@ -9,7 +10,7 @@ import type {
   ChordAnalysis,
   Health,
   Job,
-  Smoothing,
+  ChordLevel,
   Song,
 } from '../types/music';
 import { api } from './api';
@@ -19,7 +20,11 @@ export const engine: AudioEngine = new StretchEngine();
 
 interface Preferences {
   volume: number;
-  smoothing: Smoothing;
+  clickVolume: number;
+  everyOtherClick: boolean;
+  followBeats: boolean;
+  steadyBeats: boolean;
+  chordLevel: ChordLevel;
   panelOpen: boolean;
   lastSongId: string | null;
 }
@@ -29,7 +34,11 @@ const PREFERENCES_KEY = 'guitar-ai';
 function readPreferences(): Preferences {
   const defaults: Preferences = {
     volume: 0.8,
-    smoothing: 'standard',
+    clickVolume: 0.7,
+    everyOtherClick: false,
+    followBeats: false,
+    steadyBeats: true,
+    chordLevel: 'standard',
     panelOpen: true,
     lastSongId: null,
   };
@@ -63,6 +72,7 @@ interface AppState extends Preferences {
   rate: number;
   loop: LoopRange | null;
   looping: boolean;
+  metronome: boolean;
 
   start(): () => void;
   notify(text: string, tone?: Notice['tone']): void;
@@ -78,13 +88,21 @@ interface AppState extends Preferences {
   nextBar(): void;
   setRate(rate: number): void;
   setVolume(volume: number): void;
+  toggleMetronome(): void;
+  setClickVolume(volume: number): void;
+  setEveryOtherClick(everyOther: boolean): void;
+  /** Click on each beat as played, instead of on the even pulse. */
+  setFollowBeats(follow: boolean): void;
   setLoop(loop: LoopRange | null): void;
   setLoopEdge(edge: 'start' | 'end'): void;
   toggleLoop(): void;
 
   analyze(kinds: AnalysisKind[], force?: boolean): Promise<void>;
+  /** Show another model's result for this song, running it only if that never happened. */
+  chooseModel(kind: AnalysisKind, modelId: string): Promise<void>;
   cancel(kind: AnalysisKind): Promise<void>;
-  setSmoothing(level: Smoothing): Promise<void>;
+  setChordLevel(level: ChordLevel): Promise<void>;
+  setSteadyBeats(steady: boolean): Promise<void>;
   togglePanel(): void;
 }
 
@@ -103,16 +121,29 @@ export const useApp = create<AppState>()((set, get) => {
 
   const loadResult = (kind: AnalysisKind) =>
     kind === 'beats'
-      ? forSong(api.beats, (beats) => set({ beats }))
+      ? forSong((id) => api.beats(id, get().steadyBeats), (beats) => {
+          if (beats?.steady === !get().steadyBeats) return;
+          // After a quick switch and back, an answer for the earlier model may arrive last.
+          const job = get().jobs.beats;
+          if (job?.status === 'done' && beats && beats.run.model_id !== job.model_id) return;
+          set({ beats });
+        })
       : forSong(
-          (id) => api.chords(id, get().smoothing),
+          (id) => api.chords(id, get().chordLevel),
           (chords) => {
-            if (!chords || chords.smoothing === get().smoothing) set({ chords });
+            if (!chords || chords.level === get().chordLevel) set({ chords });
           },
         );
 
   const receive = (job: Job) => {
     if (job.status === 'done') {
+      const { health } = get();
+      if (health?.models.some((m) => m.id === job.model_id && !m.installed)) {
+        const models = health.models.map((m) =>
+          m.id === job.model_id ? { ...m, installed: true } : m,
+        );
+        set({ health: { ...health, models } });
+      }
       set({
         songs: get().songs.map((song) =>
           song.id === job.song_id && !song.analyzed.includes(job.kind)
@@ -123,7 +154,11 @@ export const useApp = create<AppState>()((set, get) => {
     }
     if (job.song_id !== get().song?.id) return;
     set({ jobs: { ...get().jobs, [job.kind]: job } });
-    if (job.status === 'done') void loadResult(job.kind).catch((e) => get().notify(message(e), 'error'));
+    if (job.status !== 'done') return;
+    const results = [loadResult(job.kind)];
+    // The play-along levels are built from both analyses, so new beats change the chords too.
+    if (job.kind === 'beats' && get().chordLevel !== 'standard') results.push(loadResult('chords'));
+    void Promise.all(results).catch((e) => get().notify(message(e), 'error'));
   };
 
   const refreshJobs = () => forSong(api.jobs, (jobs) => jobs.forEach(receive));
@@ -144,13 +179,45 @@ export const useApp = create<AppState>()((set, get) => {
     rate: 1,
     loop: null,
     looping: false,
+    metronome: false,
 
     start() {
       engine.setMasterGain(get().volume ** 2);
+      engine.setClickGain(get().clickVolume ** 2);
+      const stopClicks = useApp.subscribe((state, before) => {
+        const { beats, metronome, everyOtherClick, followBeats } = state;
+        if (
+          beats === before.beats &&
+          metronome === before.metronome &&
+          everyOtherClick === before.everyOtherClick &&
+          followBeats === before.followBeats
+        )
+          return;
+        const source = followBeats ? beats?.beats : (beats?.pulse ?? beats?.beats);
+        engine.setClicks(metronome && source ? buildClicks(source, everyOtherClick) : []);
+      });
       const stopEngine = engine.subscribe((audio) => set({ audio }));
       const stopSaving = useApp.subscribe((state) => {
-        const { volume, smoothing, panelOpen, lastSongId } = state;
-        const saved = JSON.stringify({ volume, smoothing, panelOpen, lastSongId });
+        const {
+          volume,
+          clickVolume,
+          everyOtherClick,
+          followBeats,
+          steadyBeats,
+          chordLevel,
+          panelOpen,
+          lastSongId,
+        } = state;
+        const saved = JSON.stringify({
+          volume,
+          clickVolume,
+          everyOtherClick,
+          followBeats,
+          steadyBeats,
+          chordLevel,
+          panelOpen,
+          lastSongId,
+        });
         if (localStorage.getItem(PREFERENCES_KEY) !== saved) {
           localStorage.setItem(PREFERENCES_KEY, saved);
         }
@@ -175,6 +242,7 @@ export const useApp = create<AppState>()((set, get) => {
       return () => {
         events.close();
         stopEngine();
+        stopClicks();
         stopSaving();
       };
     },
@@ -290,6 +358,16 @@ export const useApp = create<AppState>()((set, get) => {
       engine.setMasterGain(volume ** 2); // closer to how loudness is perceived
       set({ volume });
     },
+    toggleMetronome() {
+      if (get().beats) set({ metronome: !get().metronome });
+      else get().notify('The metronome needs beats. Analyze this recording first.');
+    },
+    setClickVolume(clickVolume) {
+      engine.setClickGain(clickVolume ** 2);
+      set({ clickVolume });
+    },
+    setEveryOtherClick: (everyOtherClick) => set({ everyOtherClick }),
+    setFollowBeats: (followBeats) => set({ followBeats }),
     setLoop(loop) {
       set({ loop, looping: loop !== null });
       engine.setLoop(loop);
@@ -317,7 +395,17 @@ export const useApp = create<AppState>()((set, get) => {
     async analyze(kinds, force = false) {
       try {
         await forSong(
-          (id) => api.analyze(id, kinds, force),
+          (id) => api.analyze(id, kinds, { force }),
+          (jobs) => jobs.forEach(receive),
+        );
+      } catch (error) {
+        get().notify(message(error), 'error');
+      }
+    },
+    async chooseModel(kind, modelId) {
+      try {
+        await forSong(
+          (id) => api.analyze(id, [kind], { models: { [kind]: modelId } }),
           (jobs) => jobs.forEach(receive),
         );
       } catch (error) {
@@ -333,10 +421,18 @@ export const useApp = create<AppState>()((set, get) => {
         get().notify(message(error), 'error');
       }
     },
-    async setSmoothing(smoothing) {
-      set({ smoothing });
+    async setChordLevel(chordLevel) {
+      set({ chordLevel });
       try {
         await loadResult('chords');
+      } catch (error) {
+        get().notify(message(error), 'error');
+      }
+    },
+    async setSteadyBeats(steadyBeats) {
+      set({ steadyBeats });
+      try {
+        await loadResult('beats');
       } catch (error) {
         get().notify(message(error), 'error');
       }

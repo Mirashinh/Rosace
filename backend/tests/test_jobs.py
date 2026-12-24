@@ -76,9 +76,12 @@ def test_results_are_cached_and_survive_a_restart(client, settings, add_song, us
 
     again = analyze(client, song)
     assert all(job["status"] == "done" and job["from_cache"] for job in again.values())
-    for level in ("off", "light", "standard"):  # smoothing never runs a model
-        view = client.get(f"/api/songs/{song['id']}/chords", params={"smoothing": level}).json()
-        assert view["smoothing"] == level and view["raw_count"] == 2
+    exact = client.get(f"/api/songs/{song['id']}/beats", params={"steady": False}).json()
+    assert beats["steady"] and not exact["steady"]
+    assert [b["time"] for b in exact["beats"]] == [0, 0.5, 1, 1.5, 2, 2.5]
+    for level in ("standard", "simple", "beginner"):  # changing level never runs a model
+        view = client.get(f"/api/songs/{song['id']}/chords", params={"level": level}).json()
+        assert view["level"] == level and view["raw_count"] == 2
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as restarted:
         assert restarted.get(f"/api/songs/{song['id']}/beats").json() == beats
     assert len(calls(settings)) == 2
@@ -95,6 +98,37 @@ def test_rerun_is_selective_and_keeps_the_earlier_prediction(
     wait_for(song["id"], "done")
     assert [c.split("-")[0] for c in calls(settings)] == ["beat", "chordmini", "chordmini"]
     assert len(list(settings.analysis_dir.iterdir())) == 3
+
+
+def test_each_song_keeps_its_own_beat_model(client, settings, add_song, use_worker, wait_for):
+    small, large = DEFAULT_MODEL["beats"], "beat-this-final0"
+
+    def shown(song):
+        return client.get(f"/api/songs/{song['id']}/beats").json()["run"]["model_id"]
+
+    use_worker(FAKE_OK)
+    song, other = add_song(), add_song(name="other.wav", samples=[0.1] * 44100)
+    for each in (song, other):
+        analyze(client, each, kinds=["beats"])
+        wait_for(each["id"], "done")
+    analyze(client, song, kinds=["beats"], models={"beats": large})
+    wait_for(song["id"], "done")
+    assert (shown(song), shown(other)) == (large, small)
+
+    # Without a named model, a song keeps the one it uses, also when it runs again.
+    assert analyze(client, song, kinds=["beats"])["beats"]["from_cache"]
+    analyze(client, song, kinds=["beats"], force=True)
+    wait_for(song["id"], "done")
+    assert shown(song) == large
+    assert calls(settings) == [small, small, large, large]
+
+    # Going back uses the stored result, and a model that fails changes nothing.
+    assert analyze(client, song, kinds=["beats"], models={"beats": small})["beats"]["from_cache"]
+    use_worker("import os; os._exit(1)")
+    analyze(client, other, kinds=["beats"], models={"beats": large})
+    wait_for(other["id"], "failed")
+    assert (shown(song), shown(other)) == (small, small)
+    assert len(calls(settings)) == 4
 
 
 def test_a_new_chord_model_does_not_invalidate_beats():

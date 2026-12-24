@@ -1,6 +1,7 @@
 import SignalsmithStretch, { type StretchNode } from 'signalsmith-stretch';
+import { ClickTrack } from './clickTrack';
 import { PlaybackClock, type Segment } from './clock';
-import type { AudioEngine, AudioSource, EngineState, LoopRange } from './engine';
+import type { AudioEngine, AudioSource, Click, EngineState, LoopRange } from './engine';
 import { MAX_RATE, MIN_RATE } from './engine';
 
 /** Smooths gain changes so they never click. */
@@ -35,6 +36,9 @@ export class StretchEngine implements AudioEngine {
   private clock = new PlaybackClock();
   private lead = 0.1;
   private masterGain = 1;
+  private clickTrack: ClickTrack | null = null;
+  private clicks: Click[] = [];
+  private clickGain = 1;
   private listeners = new Set<(state: EngineState) => void>();
   private endTimer: number | undefined;
   private suspendTimer: number | undefined;
@@ -62,6 +66,11 @@ export class StretchEngine implements AudioEngine {
 
     try {
       const context = (this.context ??= new AudioContext({ latencyHint: 'interactive' }));
+      if (!this.clickTrack) {
+        this.clickTrack = new ClickTrack(context);
+        this.clickTrack.setGain(this.clickGain);
+        this.clickTrack.setClicks(this.clicks);
+      }
       const buffers = await Promise.all(
         sources.map(async ({ url }) => {
           const response = await fetch(url, { signal });
@@ -132,7 +141,10 @@ export class StretchEngine implements AudioEngine {
     this.apply({ playing: true, ...(atEnd && { position: this.clock.latest.loop?.start ?? 0 }) });
     this.update({ playing: true });
     window.clearInterval(this.endTimer);
-    this.endTimer = window.setInterval(() => this.stopAtEnd(), 50);
+    this.endTimer = window.setInterval(() => {
+      this.clickTrack?.plan(this.clock);
+      this.stopAtEnd();
+    }, 50);
   }
 
   pause(): void {
@@ -180,6 +192,17 @@ export class StretchEngine implements AudioEngine {
     this.master?.gain.setTargetAtTime(gain, this.now(), GAIN_RAMP);
   }
 
+  setClicks(clicks: Click[]): void {
+    this.clicks = clicks;
+    this.clickTrack?.setClicks(clicks);
+    if (this.current.playing) this.clickTrack?.plan(this.clock);
+  }
+
+  setClickGain(gain: number): void {
+    this.clickGain = gain;
+    this.clickTrack?.setGain(gain);
+  }
+
   position(): number {
     if (!this.context) return this.clock.latest.position;
     // While paused, show a seek at once instead of waiting for the lead time.
@@ -196,6 +219,8 @@ export class StretchEngine implements AudioEngine {
   private apply(change: Partial<Omit<Segment, 'at'>>) {
     const segment = this.clock.schedule(this.now() + this.lead, change);
     if (this.node) void sendSegment(this.node, segment);
+    this.clickTrack?.withdraw(segment.at);
+    if (segment.playing) this.clickTrack?.plan(this.clock);
   }
 
   private now(): number {
@@ -210,6 +235,7 @@ export class StretchEngine implements AudioEngine {
   private teardownGraph() {
     window.clearInterval(this.endTimer);
     window.clearTimeout(this.suspendTimer);
+    this.clickTrack?.withdraw(0);
     void this.node?.dropBuffers(); // frees the decoded audio held by the worklet
     this.node?.disconnect();
     this.master?.disconnect();
@@ -221,6 +247,7 @@ export class StretchEngine implements AudioEngine {
     this.teardownGraph();
     void this.context?.close();
     this.context = null;
+    this.clickTrack = null;
     this.listeners.clear();
   }
 }

@@ -21,6 +21,7 @@ export function useShortcuts() {
         '+': () => app.setRate(app.rate + RATE_STEP),
         '0': () => app.setRate(1),
         l: app.toggleLoop,
+        k: app.toggleMetronome,
         '[': () => app.setLoopEdge('start'),
         ']': () => app.setLoopEdge('end'),
         m: () => {

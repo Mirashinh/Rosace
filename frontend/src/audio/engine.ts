@@ -16,6 +16,12 @@ export interface LoopRange {
   end: number;
 }
 
+/** A metronome click at a position in the recording. */
+export interface Click {
+  time: number;
+  accent: boolean;
+}
+
 export type EngineStatus = 'empty' | 'loading' | 'ready' | 'error';
 
 export interface EngineState {
@@ -36,6 +42,10 @@ export interface AudioEngine {
   setLoop(loop: LoopRange | null): void;
   setSourceGain(id: string, gain: number): void;
   setMasterGain(gain: number): void;
+  /** Clicks that sound with the recording, in time order. Empty means no metronome. */
+  setClicks(clicks: Click[]): void;
+  /** Independent of the master gain, so the click can play alone. */
+  setClickGain(gain: number): void;
   /** Position in the recording that is audible right now, in seconds. */
   position(): number;
   subscribe(listener: (state: EngineState) => void): () => void;

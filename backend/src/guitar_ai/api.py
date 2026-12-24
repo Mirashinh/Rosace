@@ -21,11 +21,11 @@ from .schemas import (
     AnalyzeRequest,
     BeatAnalysis,
     ChordAnalysis,
+    ChordLevel,
     Health,
     ImportResult,
     Job,
     ModelInfo,
-    SmoothingLevel,
     Song,
     SongUpdate,
 )
@@ -112,13 +112,13 @@ def song_peaks(s: S, song_id: str) -> FileResponse:
 
 
 @router.get("/songs/{song_id}/beats")
-def song_beats(s: S, song_id: str) -> BeatAnalysis | None:
-    return s.store.beats(song_id, s.library.get(song_id).duration)
+def song_beats(s: S, song_id: str, steady: bool = True) -> BeatAnalysis | None:
+    return s.store.beats(song_id, s.library.get(song_id).duration, steady)
 
 
 @router.get("/songs/{song_id}/chords")
-def song_chords(s: S, song_id: str, smoothing: SmoothingLevel = "standard") -> ChordAnalysis | None:
-    return s.store.chords(s.library.get(song_id).id, smoothing)
+def song_chords(s: S, song_id: str, level: ChordLevel = "standard") -> ChordAnalysis | None:
+    return s.store.chords(s.library.get(song_id).id, level)
 
 
 # Job routes are async so they run on the event loop that owns the queue.

@@ -5,6 +5,7 @@ import { engine, useApp } from '../../services/store';
 import type { BeatEvent, ChordEvent, Measure } from '../../types/music';
 import { ChordName } from './ChordName';
 import { layOutBars, type Bar } from './bars';
+import { findRests } from '../../lib/rests';
 
 interface GridProps {
   measures: Measure[];
@@ -13,7 +14,16 @@ interface GridProps {
 }
 
 export function ChordGrid({ measures, chords, beats }: GridProps) {
-  const bars = useMemo(() => layOutBars(measures, chords, beats), [measures, chords, beats]);
+  const peaks = useApp((s) => s.peaks);
+  const duration = useApp((s) => s.song?.duration ?? 0);
+  const rests = useMemo(
+    () => (peaks ? findRests(beats, duration, peaks) : undefined),
+    [beats, duration, peaks],
+  );
+  const bars = useMemo(
+    () => layOutBars(measures, chords, beats, rests),
+    [measures, chords, beats, rests],
+  );
   const active = useActiveIndex(bars);
   const loop = useApp((s) => s.loop);
   const looping = useApp((s) => s.looping);
@@ -98,12 +108,15 @@ interface CellProps {
 const BarCell = memo(
   function BarCell({ bar, active, inLoop, unusual, onStart, onReach }: CellProps) {
     const name = bar.number === 0 ? 'Pickup' : `Bar ${bar.number}`;
+    // A chord held over from the bar before is not worth naming if the bar opens in silence.
+    const names = bar.chords.filter(({ held }) => !held || !bar.rests.includes(0));
     const crowded = bar.chords.length > 2;
+    const taken = names.map(({ offset }) => Math.round(offset * bar.beats));
     return (
       <button
         type="button"
         aria-current={active || undefined}
-        aria-label={name}
+        aria-label={bar.rests.length ? `${name}, with rests` : name}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.releasePointerCapture(event.pointerId);
@@ -124,8 +137,8 @@ const BarCell = memo(
           {unusual && ` · ${bar.beats} ${bar.beats === 1 ? 'beat' : 'beats'}`}
         </span>
         <span className="absolute inset-x-2 top-[26px] flex h-7">
-          {bar.chords.map(({ chord, offset, held }, i) => {
-            const end = bar.chords[i + 1]?.offset ?? 1;
+          {names.map(({ chord, offset, held }, i) => {
+            const end = names[i + 1]?.offset ?? 1;
             return (
               <span
                 key={chord.start}
@@ -133,12 +146,19 @@ const BarCell = memo(
                   crowded ? 'text-[14px]' : 'text-[20px]'
                 } ${held || !chord.root ? 'text-faint' : active ? 'text-ink' : ''}`}
                 // Width follows duration, but a short chord still gets room for its name.
-                style={{ flex: `${end - offset} 1 0`, minWidth: 'fit-content', marginLeft: i ? 5 : 0 }}
+                style={{ flex: `${end - offset} 1 0`, minWidth: 'fit-content', marginLeft: i ? 5 : `${offset * 100}%` }}
               >
                 <ChordName chord={chord} />
               </span>
             );
           })}
+        </span>
+        <span aria-hidden className="absolute inset-x-2 top-[27px] h-6">
+          {bar.rests
+            .filter((beat) => !taken.includes(beat))
+            .map((beat) => (
+              <QuarterRest key={beat} left={`${((beat + 0.5) / bar.beats) * 100}%`} />
+            ))}
         </span>
         <span aria-hidden className="absolute inset-x-2 bottom-2 flex gap-[3px]">
           {Array.from({ length: Math.min(bar.beats, 12) }, (_, i) => (
@@ -155,3 +175,15 @@ const BarCell = memo(
     a.unusual === b.unusual &&
     a.index === b.index,
 );
+
+function QuarterRest({ left }: { left: string }) {
+  return (
+    <svg
+      viewBox="0 0 46 120"
+      className="absolute h-6 -translate-x-1/2 fill-muted"
+      style={{ left }}
+    >
+      <path d="M17 0 43 30C34 40 27 48 27 60c0 12 9 26 19 38-16-7-32-2-23 22C8 108-2 84 27 84L8 52c10-8 20-18 20-28C28 16 22 8 17 0Z" />
+    </svg>
+  );
+}

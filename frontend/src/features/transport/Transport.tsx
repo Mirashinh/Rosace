@@ -16,7 +16,7 @@ import { useActiveIndex, useFrame } from '../../audio/usePosition';
 import { formatTime } from '../../lib/time';
 import { Fader, IconButton } from '../../lib/ui';
 import { useApp } from '../../services/store';
-import type { Measure } from '../../types/music';
+import type { Measure, TempoSection } from '../../types/music';
 
 export const RATE_STEP = 0.05;
 const NO_MEASURES: Measure[] = [];
@@ -203,22 +203,26 @@ function Position() {
   );
 }
 
+const NO_SECTIONS: TempoSection[] = [];
+
 function Tempo() {
   const beats = useApp((s) => s.beats);
   const rate = useApp((s) => s.rate);
-  const bpm = beats?.tempo.bpm;
-  if (!bpm) return null;
+  const sections = beats?.sections ?? NO_SECTIONS;
+  const section = sections[useActiveIndex(sections)];
+  const bpm = section ? (section.start_bpm + section.end_bpm) / 2 : beats?.tempo.bpm;
+  if (!beats || !bpm) return null;
   return (
     <div
       className="text-right leading-tight whitespace-nowrap"
       title={
         beats.tempo.varies
-          ? 'Typical tempo at the current speed. The tempo of this recording varies.'
-          : 'Typical tempo at the current speed'
+          ? 'Tempo of this passage at the current speed. It varies in this recording.'
+          : 'Tempo of this passage at the current speed'
       }
     >
       <span className="tabular text-[14px] font-medium">
-        {beats.tempo.varies && '~'}
+        {!section && beats.tempo.varies && '~'}
         {Math.round(bpm * rate)}
       </span>{' '}
       <span className="text-[12px] text-faint">BPM</span>

@@ -21,10 +21,15 @@ def needs_weights():
             pytest.skip(f"{model_id} weights are not downloaded")
 
 
-def test_beats_land_on_the_clicks(client, add_song, wait_for):
+@pytest.mark.parametrize("model_id", [m.id for m in MODELS.values() if m.kind == "beats"])
+def test_beats_land_on_the_clicks(client, add_song, wait_for, model_id):
+    if not is_installed(MODELS[model_id], PROJECT_ROOT / "weights"):
+        pytest.skip(f"{model_id} weights are not downloaded")
     times = 0.5 + np.arange(48) * 0.625  # 96 BPM
     song = add_song(signals.clicks(times, np.arange(48) % 4 == 0, 32))
-    client.post(f"/api/songs/{song['id']}/analyze", json={"kinds": ["beats"]})
+    client.post(
+        f"/api/songs/{song['id']}/analyze", json={"kinds": ["beats"], "models": {"beats": model_id}}
+    )
     wait_for(song["id"], "done")
     result = client.get(f"/api/songs/{song['id']}/beats").json()
     found = np.array([b["time"] for b in result["beats"]])
@@ -32,6 +37,7 @@ def test_beats_land_on_the_clicks(client, add_song, wait_for):
     assert (distance < 0.05).mean() > 0.95
     assert result["tempo"]["bpm"] == pytest.approx(96, abs=1.5)
     assert all(0 <= b["confidence"] <= 1 for b in result["beats"])
+    assert result["run"]["model_id"] == model_id
     assert result["run"]["process_seconds"] > 0
 
 

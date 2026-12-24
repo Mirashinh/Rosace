@@ -37,7 +37,7 @@ the real library is never touched.
 - **One canonical FLAC per song**, decoded once by ffmpeg. The player and every model read
   that file. Never feed a model the original file: MP3 decoders disagree about padding.
 - **Time is seconds in the canonical file** everywhere. Never frames, ticks or MIDI.
-- **Raw predictions are never modified.** Smoothing, measures and tempo are pure functions
+- **Raw predictions are never modified.** Chord levels, measures and tempo are pure functions
   over stored raw output (`analysis/chords.py`, `analysis/measures.py`).
 - **Models run in a subprocess**, one at a time (`analysis/worker.py`).
 - **Cache keys** cover audio, model, versions, checkpoint, device, config and upstream

@@ -16,7 +16,7 @@ from ..config import Settings
 from ..db import Database
 from ..library import Library
 from ..models.base import AnalysisKind
-from ..models.registry import DEFAULT_MODEL, get_spec
+from ..models.registry import DEFAULT_MODEL, MODELS, get_spec
 from ..schemas import AnalyzeRequest, Job, ModelRun
 from .store import AnalysisStore, cache_key
 
@@ -59,7 +59,7 @@ class JobManager:
         source_hash = self.library.source_hash(song_id)
         plan = []
         for kind in dict.fromkeys(request.kinds):
-            spec = get_spec(request.models.get(kind, DEFAULT_MODEL[kind]))
+            spec = get_spec(request.models.get(kind) or self._chosen_model(song_id, kind))
             if spec.kind != kind:
                 raise ValueError(f"{spec.name} cannot analyze {kind}")
             plan.append((kind, spec))
@@ -137,6 +137,11 @@ class JobManager:
         if not row:
             raise LookupError("Job not found")
         return Job(**dict(row))
+
+    def _chosen_model(self, song_id: str, kind: AnalysisKind) -> str:
+        """The model whose result the song shows, so running again never switches model."""
+        current = self.store.active_model(song_id, kind)
+        return current if current in MODELS else DEFAULT_MODEL[kind]
 
     def _unfinished(self, song_id: str, kind: AnalysisKind) -> Job | None:
         jobs = [j for j in self.latest(song_id) if j.kind == kind]

@@ -15,6 +15,10 @@ Checked on 2026-12-24. "Verified" means that it ran here, not that it is accurat
 | Verified | Clicks found within 50 ms | Matches upstream on 853/853 frames |
 | Limitations | May report half or double tempo. Downbeats need real music: unreliable on bare clicks. | No inversions or extensions beyond sevenths. Frames of 93 ms. |
 
+**Optional, chosen per song:** Beat This! `final0`, "large" (81 MB, same source and licence, SHA-256
+`8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331`, holds only tensors). Better on
+one real song and slightly worse on another: see [benchmarks.md](benchmarks.md).
+
 ## Planned
 
 | Model | Milestone | Weights | Licence | Notes |

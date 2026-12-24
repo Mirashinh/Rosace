@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from guitar_ai.analysis.chords import build_chords
+from guitar_ai.analysis.chords import build_chords, count_raw
 from guitar_ai.analysis.measures import build_beats, build_measures, build_tempo, estimate_meter
 from guitar_ai.models.base import RawChords
 
@@ -65,26 +65,19 @@ def raw_from(classes, frame=0.1):
     return RawChords(scores, LABELS, np.arange(len(classes) + 1) * frame)
 
 
-def test_raw_view_keeps_even_the_shortest_chord():
-    classes = np.repeat([0, 1, 0, 2, 3], [20, 1, 20, 3, 20])
-    raw = raw_from(classes)
+def test_levels_are_views_and_leave_the_prediction_untouched():
+    raw = raw_from(np.repeat([0, 1, 0, 2, 3], [20, 1, 20, 3, 20]))
     before = raw.scores.copy()
-
-    exact = build_chords(raw, "off")
-    assert [c.label for c in exact] == ["C:maj", "A:min", "C:maj", "G:7", "N"]
-    assert exact[1].end - exact[1].start == pytest.approx(0.1)
-
-    smoothed = build_chords(raw, "standard")
-    assert [c.label for c in smoothed] == ["C:maj", "N"]
-    # Smoothing is a view: the prediction is untouched and "off" is still exact.
+    assert [c.label for c in build_chords(raw, "standard")] == ["C:maj", "N"]
+    build_chords(raw, "simple"), build_chords(raw, "beginner")
     assert np.array_equal(raw.scores, before)
-    assert build_chords(raw, "off") == exact
+    assert count_raw(raw) == 5
 
 
-@pytest.mark.parametrize("level", ["off", "light", "standard"])
+@pytest.mark.parametrize("level", ["standard", "simple", "beginner"])
 def test_chords_always_cover_the_song_without_gaps(level):
     classes = np.random.default_rng(0).integers(0, 4, 300)
-    chords = build_chords(raw_from(classes), level)
+    chords = build_chords(raw_from(classes), level, beats_every(0.6, 40, start=3.0))
     assert chords[0].start == 0 and chords[-1].end == pytest.approx(30)
     assert all(a.end == b.start for a, b in zip(chords, chords[1:], strict=False))
     assert all(a.label != b.label for a, b in zip(chords, chords[1:], strict=False))
@@ -93,6 +86,73 @@ def test_chords_always_cover_the_song_without_gaps(level):
 
 
 def test_no_chord_has_no_root():
-    chord = build_chords(raw_from(np.array([3])), "off")[0]
+    chord = build_chords(raw_from(np.array([3])), "standard")[0]
     assert (chord.label, chord.root, chord.quality) == ("N", None, None)
     assert 0 < chord.confidence <= 1
+
+
+@pytest.mark.parametrize("gap", [0.3, 0.5, 0.8])
+@pytest.mark.parametrize(("level", "minimum"), [("simple", 1.0), ("beginner", 2.0)])
+def test_play_along_changes_on_beats_and_chords_last(level, minimum, gap):
+    beats = beats_every(gap, round(30 / gap))
+    classes = np.random.default_rng(0).integers(0, 4, 300)
+    chords = build_chords(raw_from(classes), level, beats)
+    assert min(c.end - c.start for c in chords) >= 0.85 * minimum
+    for chord in chords[1:]:
+        assert np.abs(beats - chord.start).min() < 1e-6
+
+
+def test_simple_moves_a_late_change_to_its_beat():
+    raw = raw_from(np.repeat([0, 1], [23, 27]))  # changes at 2.3 s, beats every 0.6 s
+    chords = build_chords(raw, "simple", beats_every(0.6, 8, start=0.6))
+    assert [c.label for c in chords] == ["C:maj", "A:min"]
+    assert chords[0].end == pytest.approx(2.4)
+
+
+def test_beginner_has_only_major_and_minor():
+    labels = ["C:sus4", "C:maj7", "A:min", "A:min7", "B:hdim7", "X", "N"]
+    scores = np.eye(7, dtype=np.float32)[np.repeat(np.arange(7), 40)] * 9
+    raw = RawChords(scores, labels, np.arange(281) * 0.1)
+    names = [c.label for c in build_chords(raw, "beginner", beats_every(0.5, 56))]
+    assert names[:3] == ["C:maj", "A:min", "B:min"] and names[-1] == "N"
+    assert set(names) <= {"C:maj", "A:min", "B:min", "N"}
+
+
+def test_beginner_adds_up_evidence_for_the_same_root():
+    # G wins every frame alone, but C is heard as three different kinds of C.
+    scores = np.log(np.array([[0.2, 0.2, 0.2, 0.4]] * 100))
+    raw = RawChords(scores, ["C:maj", "C:sus4", "C:maj7", "G:maj"], np.arange(101) * 0.1)
+    assert [c.label for c in build_chords(raw, "beginner")] == ["C:maj"]
+
+
+def test_uneven_beats_never_break_the_tempo():
+    # Half short and half long gaps: the median lies between them, close to neither.
+    uneven = np.cumsum([0.0] + [0.3, 0.9] * 8)
+    beats = np.concatenate([uneven, uneven[-1] + beats_every(0.6, 40, start=0.6)])
+    tempo = build_tempo(beats)
+    assert np.isfinite(tempo.bpm) and all(np.isfinite(p.bpm) for p in tempo.points)
+    assert tempo.varies
+
+
+def change_on_beat_two(doubt):
+    """C to A minor one beat into the bar at 4 s; ``doubt`` is how close that first beat was."""
+    raw = raw_from(np.repeat([0, 1], [45, 35]))
+    raw.scores[40:45, 1] = raw.scores[0].max() - doubt
+    beats = beats_every(0.5, 16)
+    with_bars = build_chords(raw, "simple", beats, beats[::4])
+    assert build_chords(raw, "simple", beats)[1].start == pytest.approx(4.5)  # without bars
+    return with_bars[1].start
+
+
+def test_play_along_prefers_a_change_on_the_one_when_in_doubt():
+    assert change_on_beat_two(doubt=1.0) == pytest.approx(4.0)
+
+
+def test_play_along_keeps_a_clear_change_on_beat_two():
+    assert change_on_beat_two(doubt=6.0) == pytest.approx(4.5)
+
+
+def test_standard_ignores_the_bars():
+    raw = raw_from(np.repeat([0, 1], [45, 35]))
+    beats = beats_every(0.5, 16)
+    assert build_chords(raw, "standard", beats, beats[::4]) == build_chords(raw, "standard")

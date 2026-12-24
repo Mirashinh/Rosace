@@ -1,6 +1,6 @@
 /** Mirrors backend/src/guitar_ai/schemas.py. All times are in seconds. */
 export type AnalysisKind = 'beats' | 'chords';
-export type Smoothing = 'off' | 'light' | 'standard';
+export type ChordLevel = 'standard' | 'simple' | 'beginner';
 
 export interface Song {
   id: string;
@@ -42,12 +42,24 @@ export interface Measure {
   beats: number;
 }
 
+/** One tempo, or one that changes gradually from start to end. */
+export interface TempoSection {
+  start: number;
+  end: number;
+  start_bpm: number;
+  end_bpm: number;
+}
+
 export interface BeatAnalysis {
   beats: BeatEvent[];
   measures: Measure[];
   tempo: { bpm: number | null; points: { time: number; bpm: number }[]; varies: boolean };
   beats_per_measure: number | null;
   meter_agreement: number | null;
+  steady: boolean;
+  /** Steady beats evened out section by section, for the metronome. */
+  pulse: BeatEvent[];
+  sections: TempoSection[];
   run: ModelRun;
 }
 
@@ -62,7 +74,7 @@ export interface ChordEvent {
 
 export interface ChordAnalysis {
   chords: ChordEvent[];
-  smoothing: Smoothing;
+  level: ChordLevel;
   raw_count: number;
   run: ModelRun;
 }

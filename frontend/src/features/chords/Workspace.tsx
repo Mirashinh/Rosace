@@ -2,14 +2,14 @@ import { AudioLines, LoaderCircle } from 'lucide-react';
 import { useMemo } from 'react';
 import { Button, Meter } from '../../lib/ui';
 import { isBusy, useApp } from '../../services/store';
-import type { BeatEvent, ChordEvent, Measure, Smoothing } from '../../types/music';
+import type { BeatEvent, ChordEvent, Measure, ChordLevel } from '../../types/music';
 import { ChordGrid } from './ChordGrid';
 import { NowPlaying } from './NowPlaying';
 
-const LEVELS: { id: Smoothing; label: string; hint: string }[] = [
-  { id: 'off', label: 'Raw', hint: 'Exactly what the model heard, including very short chords' },
-  { id: 'light', label: 'Light', hint: 'Merge chords shorter than a quarter of a second' },
-  { id: 'standard', label: 'Standard', hint: 'Merge chords shorter than half a second' },
+const LEVELS: { id: ChordLevel; label: string; hint: string }[] = [
+  { id: 'standard', label: 'Standard', hint: 'Everything the model heard, down to half a second' },
+  { id: 'simple', label: 'Simple', hint: 'To play along: changes on the beat, chords that last' },
+  { id: 'beginner', label: 'Beginner', hint: 'Only major and minor chords, with fewer changes' },
 ];
 
 const NO_CHORDS: ChordEvent[] = [];
@@ -30,7 +30,7 @@ export function Workspace() {
       {chords && <NowPlaying chords={chords.chords} />}
       <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-3 text-[12px] text-muted">
         <Summary />
-        {chords && <SmoothingControl />}
+        {chords && <LevelControl />}
       </div>
       {beats && beats.measures.length > 0 ? (
         <ChordGrid measures={beats.measures} chords={chordItems} beats={beats.beats} />
@@ -66,13 +66,13 @@ function Summary() {
   return <p className="truncate">{parts.join(', ')}</p>;
 }
 
-function SmoothingControl() {
-  const level = useApp((s) => s.smoothing);
+function LevelControl() {
+  const level = useApp((s) => s.chordLevel);
   const raw = useApp((s) => s.chords?.raw_count);
-  const setSmoothing = useApp((s) => s.setSmoothing);
+  const setChordLevel = useApp((s) => s.setChordLevel);
   return (
-    <div className="flex items-center gap-2" role="radiogroup" aria-label="Chord smoothing">
-      <span title={`The model reported ${raw} chords. They are always kept.`}>Smoothing</span>
+    <div className="flex items-center gap-2" role="radiogroup" aria-label="Chord level">
+      <span title={`The model reported ${raw} chords. They are always kept.`}>Chords</span>
       <div className="flex rounded-control bg-surface p-0.5">
         {LEVELS.map(({ id, label, hint }) => (
           <button
@@ -81,8 +81,8 @@ function SmoothingControl() {
             role="radio"
             aria-checked={level === id}
             title={hint}
-            onClick={() => void setSmoothing(id)}
-            className={`h-6 rounded-[4px] px-2.5 transition-colors ${
+            onClick={() => void setChordLevel(id)}
+            className={`whitespace-nowrap h-6 rounded-[4px] px-2.5 transition-colors ${
               level === id ? 'bg-hover text-ink' : 'hover:text-ink'
             }`}
           >

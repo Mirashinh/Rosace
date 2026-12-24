@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from .models.base import AnalysisKind
 
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
-SmoothingLevel = Literal["off", "light", "standard"]
+ChordLevel = Literal["standard", "simple", "beginner"]
 
 
 class Song(BaseModel):
@@ -85,12 +85,24 @@ class TempoMap(BaseModel):
     varies: bool
 
 
+class TempoSection(BaseModel):
+    """A passage with one tempo, or with one that changes gradually."""
+
+    start: float
+    end: float
+    start_bpm: float
+    end_bpm: float
+
+
 class BeatAnalysis(BaseModel):
     beats: list[BeatEvent]
     measures: list[Measure]
     tempo: TempoMap
     beats_per_measure: int | None  # most common count, never assumed
     meter_agreement: float | None  # share of full measures with that count
+    pulse: list[BeatEvent]  # the steady beats evened out, for the metronome
+    sections: list[TempoSection]
+    steady: bool  # corrected reading, or exactly what the model detected
     run: ModelRun
 
 
@@ -105,7 +117,7 @@ class ChordEvent(BaseModel):
 
 class ChordAnalysis(BaseModel):
     chords: list[ChordEvent]
-    smoothing: SmoothingLevel
+    level: ChordLevel
     raw_count: int  # chords in the untouched prediction
     run: ModelRun
 

@@ -18,17 +18,25 @@
 ### Milestone 2: beats and chords
 - [x] Background jobs with live progress, cancel and selective re-run
 - [x] Beats, bars, meter and tempo without assuming 4/4
-- [x] 170-class chords; raw prediction kept, smoothing reversible (Raw, Light, Standard)
+- [x] 170-class chords; raw prediction kept, three reversible levels (Standard, Simple, Beginner)
 - [x] Chord timeline, chord grid, now/next chord with suggested shapes, bar navigation
+
+### Added after Milestone 2
+- [x] Metronome on the detected beats: accented 1, own volume, every other beat
+- [x] Steady beats: stray beats removed and bars kept logical, reversible (Steady, As detected)
+- [x] Tempo map: an even click per section, with "As played" as an option
+- [x] Quarter rests in the chord grid where the whole recording falls silent
 
 ## Waiting for a real recording
 - [ ] Judge beats and chords by ear on authorized music (put files in `data/inbox/`)
-- [ ] Compare Beat This! `small0` with `final0` (78 MB), and BTC-CL with 2E1D, if quality disappoints
+- [x] Compare Beat This! `small0` with `final0`: neither wins on both songs, so it is a per-song choice
+- [ ] Compare BTC-CL with 2E1D, if the chords disappoint
 
 ## Next: Milestone 3, guitar isolation
 - [ ] Compare MLX and original Demucs (`htdemucs_6s`) for speed and equality
 - [ ] `SourceSeparator` adapter; stems cached and sample-aligned with the canonical file
 - [ ] Six stereo stems through the existing single stretch node
+- [ ] Rests of the guitar itself, measured on its stem
 - [ ] Mixer: mute, solo, volume; original and stems never sound together by default
 
 ## Later
