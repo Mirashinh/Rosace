@@ -54,6 +54,10 @@ export class StretchEngine implements AudioEngine {
     const { rate } = this.clock.latest;
     this.clock = new PlaybackClock();
     this.clock.schedule(0, { rate });
+    if (sources.length === 0) {
+      this.update({ status: 'empty', playing: false, duration: 0, error: null });
+      return;
+    }
     this.update({ status: 'loading', playing: false, duration: 0, error: null });
 
     try {

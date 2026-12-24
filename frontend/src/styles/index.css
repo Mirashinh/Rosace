@@ -1,0 +1,124 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* Warm charcoal, from the window edge up to raised controls */
+  --color-night: #161413;
+  --color-surface: #1d1a18;
+  --color-raised: #282421;
+  --color-hover: #332e2a;
+  --color-line: #37312c;
+
+  --color-ink: #efe8dc;
+  --color-muted: #b0a698;
+  --color-faint: #8f8578;
+
+  /* One accent: what is happening now */
+  --color-brass: #d8a648;
+  --color-brass-dim: #4a3b20;
+  --color-wave: #56716f;
+  --color-alert: #e58a72;
+
+  --radius-control: 5px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--color-night);
+    color: var(--color-ink);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brass);
+    outline-offset: 1px;
+  }
+  ::selection {
+    background: var(--color-brass);
+    color: var(--color-night);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  dialog {
+    margin: auto;
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(10 9 8 / 0.65);
+  }
+}
+
+@utility tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal faders, drawn with a filled track up to --fill */
+.fader {
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.fader::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-muted) var(--fill, 0%),
+    var(--color-line) var(--fill, 0%)
+  );
+}
+.fader::-webkit-slider-thumb {
+  appearance: none;
+  width: 8px;
+  height: 14px;
+  margin-top: -5.5px;
+  border-radius: 2px;
+  background: var(--color-ink);
+}
+.fader::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-line);
+}
+.fader::-moz-range-progress {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-muted);
+}
+.fader::-moz-range-thumb {
+  width: 8px;
+  height: 14px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

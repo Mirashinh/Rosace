@@ -1,0 +1,129 @@
+import { AudioLines, LoaderCircle } from 'lucide-react';
+import { Button, Meter } from '../../lib/ui';
+import { isBusy, useApp } from '../../services/store';
+import type { ChordEvent, Measure, Smoothing } from '../../types/music';
+import { ChordGrid } from './ChordGrid';
+import { NowPlaying } from './NowPlaying';
+
+const LEVELS: { id: Smoothing; label: string; hint: string }[] = [
+  { id: 'off', label: 'Raw', hint: 'Exactly what the model heard, including very short chords' },
+  { id: 'light', label: 'Light', hint: 'Merge chords shorter than a quarter of a second' },
+  { id: 'standard', label: 'Standard', hint: 'Merge chords shorter than half a second' },
+];
+
+/**
+ * The main practice area. Tablature joins it in Milestone 4 as a second view
+ * next to the chord grid (Chords, Tabs, Both), which stays as it is.
+ */
+export function Workspace() {
+  const beats = useApp((s) => s.beats);
+  const chords = useApp((s) => s.chords);
+  const chordItems = chords?.chords ?? [];
+  if (!beats && !chords) return <AnalyzePrompt />;
+  return (
+    <section aria-label="Chords" className="@container flex min-h-0 min-w-0 flex-1 flex-col">
+      {chords && <NowPlaying chords={chords.chords} />}
+      <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-3 text-[12px] text-muted">
+        <Summary />
+        {chords && <SmoothingControl />}
+      </div>
+      {beats && beats.measures.length > 0 ? (
+        <ChordGrid measures={beats.measures} chords={chordItems} />
+      ) : (
+        <ChordGrid measures={asMeasures(chordItems)} chords={chordItems} />
+      )}
+    </section>
+  );
+}
+
+/** Without bars, give each chord its own cell. */
+function asMeasures(chords: ChordEvent[]): Measure[] {
+  return chords.map((c, i) => ({ number: i + 1, start: c.start, end: c.end, beats: 1 }));
+}
+
+function Summary() {
+  const beats = useApp((s) => s.beats);
+  const chords = useApp((s) => s.chords);
+  const parts = [];
+  if (beats) {
+    const bars = beats.measures.filter((m) => m.number > 0).length;
+    parts.push(bars ? `${bars} bars` : 'No bars found');
+    const { beats_per_measure: meter, meter_agreement: agreement } = beats;
+    if (meter) parts.push(`${agreement! < 0.8 ? 'mostly ' : ''}${meter} beats per bar`);
+  } else {
+    parts.push('Find beats to arrange chords in bars');
+  }
+  if (chords) parts.push(`${chords.chords.length} chords`);
+  return <p className="truncate">{parts.join(', ')}</p>;
+}
+
+function SmoothingControl() {
+  const level = useApp((s) => s.smoothing);
+  const raw = useApp((s) => s.chords?.raw_count);
+  const setSmoothing = useApp((s) => s.setSmoothing);
+  return (
+    <div className="flex items-center gap-2" role="radiogroup" aria-label="Chord smoothing">
+      <span title={`The model reported ${raw} chords. They are always kept.`}>Smoothing</span>
+      <div className="flex rounded-control bg-surface p-0.5">
+        {LEVELS.map(({ id, label, hint }) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={level === id}
+            title={hint}
+            onClick={() => void setSmoothing(id)}
+            className={`h-6 rounded-[4px] px-2.5 transition-colors ${
+              level === id ? 'bg-hover text-ink' : 'hover:text-ink'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AnalyzePrompt() {
+  const jobs = useApp((s) => s.jobs);
+  const analyze = useApp((s) => s.analyze);
+  const models = useApp((s) => s.health?.models);
+  const missing = (models ?? []).filter((model) => !model.installed);
+  const running = [jobs.beats, jobs.chords].find((job) => job?.status === 'running');
+  const busy = isBusy(jobs.beats) || isBusy(jobs.chords);
+  const failed = [jobs.beats, jobs.chords].find((job) => job?.status === 'failed');
+  const megabytes = Math.ceil(missing.reduce((sum, m) => sum + m.size_bytes, 0) / 1e6);
+  return (
+    <section className="grid min-h-0 min-w-0 flex-1 place-items-center p-8">
+      <div className="w-[340px] text-center">
+        <h2 className="text-[18px] font-semibold tracking-[-0.01em]">
+          {busy ? 'Listening to your recording' : 'Find the beat and the chords'}
+        </h2>
+        <p className="pt-2 pb-5 leading-relaxed text-muted">
+          {busy
+            ? 'You can keep playing in the meantime.'
+            : 'Bars and chords will appear here, in time with the music. Everything runs on this Mac.'}
+        </p>
+        {busy ? (
+          <>
+            <Meter value={running?.progress ?? null} />
+            <p className="flex items-center justify-center gap-1.5 pt-3 text-[12px] text-faint">
+              <LoaderCircle size={13} className="animate-spin" /> {running?.stage ?? 'Waiting'}
+            </p>
+          </>
+        ) : (
+          <Button tone="primary" onClick={() => void analyze(['beats', 'chords'])}>
+            <AudioLines size={15} /> Analyze recording
+          </Button>
+        )}
+        {!busy && failed && <p className="pt-4 text-alert">{failed.error}</p>}
+        {!busy && missing.length > 0 && (
+          <p className="pt-4 text-[12px] text-faint">
+            The first analysis downloads {megabytes} MB of models. After that it works offline.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
