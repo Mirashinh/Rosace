@@ -1,0 +1,215 @@
+"""Queue, cache and failure handling, with a stand-in for the model process."""
+
+import sys
+import textwrap
+import time
+from dataclasses import replace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from guitar_ai.analysis import jobs as jobs_module
+from guitar_ai.analysis.store import cache_key
+from guitar_ai.config import Settings
+from guitar_ai.main import create_app
+from guitar_ai.models.registry import DEFAULT_MODEL, MODELS
+from guitar_ai.models.weights import WeightsError, ensure_weights
+
+FAKE_OK = """
+import json, sys, numpy as np
+from pathlib import Path
+from guitar_ai.analysis.store import save_raw
+from guitar_ai.models.base import RawBeats, RawChords
+request = json.loads(sys.stdin.readline())
+with open(Path(request["weights_dir"]) / "calls.txt", "a") as log:
+    log.write(request["model_id"] + "\\n")
+if "beat" in request["model_id"]:
+    t = np.arange(6) * 0.5
+    raw = RawBeats(t, t[::3])
+else:
+    raw = RawChords(np.eye(2, dtype="f4")[[0, 0, 1]] * 9, ["C:maj", "N"], np.arange(4.0))
+print(json.dumps({"event": "progress", "stage": "Working", "fraction": 0.5}), flush=True)
+save_raw(Path(request["folder"]), raw)
+cost = dict(audio_seconds=3, load_seconds=0.1, process_seconds=0.2, peak_memory_mb=1)
+print(json.dumps({"event": "done", **cost}), flush=True)
+"""
+
+
+@pytest.fixture
+def settings(tmp_path):
+    (tmp_path / "weights").mkdir()
+    return Settings(tmp_path / "data", tmp_path / "weights", offline=True)
+
+
+@pytest.fixture
+def use_worker(monkeypatch, client):
+    def use(code: str) -> None:
+        command = [sys.executable, "-c", textwrap.dedent(code)]
+        monkeypatch.setattr(client.app.state.services.jobs, "worker_command", command)
+
+    return use
+
+
+def analyze(client, song, **options):
+    response = client.post(f"/api/songs/{song['id']}/analyze", json=options)
+    assert response.status_code == 202, response.text
+    return {job["kind"]: job for job in response.json()}
+
+
+def calls(settings):
+    log = settings.weights_dir / "calls.txt"
+    return log.read_text().split() if log.exists() else []
+
+
+def test_results_are_cached_and_survive_a_restart(client, settings, add_song, use_worker, wait_for):
+    use_worker(FAKE_OK)
+    song = add_song()
+    assert client.get(f"/api/songs/{song['id']}/beats").json() is None
+    analyze(client, song)
+    wait_for(song["id"], "done")
+    assert len(calls(settings)) == 2
+
+    beats = client.get(f"/api/songs/{song['id']}/beats").json()
+    assert beats["tempo"]["bpm"] == pytest.approx(120)
+    assert beats["run"]["model_id"] == DEFAULT_MODEL["beats"]
+    assert client.get("/api/songs").json()[0]["analyzed"] == ["beats", "chords"]
+
+    again = analyze(client, song)
+    assert all(job["status"] == "done" and job["from_cache"] for job in again.values())
+    for level in ("off", "light", "standard"):  # smoothing never runs a model
+        view = client.get(f"/api/songs/{song['id']}/chords", params={"smoothing": level}).json()
+        assert view["smoothing"] == level and view["raw_count"] == 2
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as restarted:
+        assert restarted.get(f"/api/songs/{song['id']}/beats").json() == beats
+    assert len(calls(settings)) == 2
+
+
+def test_rerun_is_selective_and_keeps_the_earlier_prediction(
+    client, settings, add_song, use_worker, wait_for
+):
+    use_worker(FAKE_OK)
+    song = add_song()
+    analyze(client, song)
+    wait_for(song["id"], "done")
+    analyze(client, song, kinds=["chords"], force=True)
+    wait_for(song["id"], "done")
+    assert [c.split("-")[0] for c in calls(settings)] == ["beat", "chordmini", "chordmini"]
+    assert len(list(settings.analysis_dir.iterdir())) == 3
+
+
+def test_a_new_chord_model_does_not_invalidate_beats():
+    beats, chords = (MODELS[DEFAULT_MODEL[k]] for k in ("beats", "chords"))
+    before = cache_key(beats, "song"), cache_key(chords, "song")
+    changed = [
+        replace(chords, version="next"),
+        replace(chords, adapter_version=99),
+        replace(chords, config={"x": 1}),
+        replace(chords, weights=replace(chords.weights, sha256="other")),
+    ]
+    assert cache_key(beats, "song") == before[0]
+    assert len({before[1], *(cache_key(c, "song") for c in changed)}) == 5
+    assert cache_key(chords, "song", ("stem",)) != before[1]
+
+
+@pytest.mark.parametrize(
+    ("code", "message"),
+    [
+        ("import os; os._exit(139)", "stopped unexpectedly"),
+        ('print(\'{"event": "error", "message": "Out of memory"}\')', "Out of memory"),
+        ("print('not json')", "Unexpected problem"),
+    ],
+)
+def test_a_failing_model_is_reported_and_the_queue_continues(
+    client, settings, add_song, use_worker, wait_for, code, message
+):
+    song = add_song()
+    use_worker(code)
+    analyze(client, song)
+    jobs = wait_for(song["id"], "failed")
+    assert all(message in job["error"] for job in jobs.values())
+    assert list(settings.analysis_dir.iterdir()) == []
+    use_worker(FAKE_OK)
+    analyze(client, song)
+    wait_for(song["id"], "done")
+
+
+def test_cancel_stops_the_process(client, settings, add_song, use_worker, wait_for):
+    use_worker("import time; time.sleep(60)")
+    song = add_song()
+    jobs = analyze(client, song)
+    time.sleep(0.3)
+    started = time.time()
+    for job in jobs.values():
+        assert client.post(f"/api/jobs/{job['id']}/cancel").json()["status"] == "cancelled"
+    use_worker(FAKE_OK)
+    analyze(client, song)
+    wait_for(song["id"], "done")
+    assert time.time() - started < 10
+    assert len(list(settings.analysis_dir.iterdir())) == 2
+
+
+def test_deleting_a_song_mid_analysis(client, settings, add_song, use_worker, wait_for):
+    use_worker("import time; time.sleep(60)")
+    song = add_song()
+    analyze(client, song)
+    time.sleep(0.3)
+    assert client.delete(f"/api/songs/{song['id']}").status_code == 204
+    use_worker(FAKE_OK)
+    other = add_song(name="other.wav", samples=[0.1] * 44100)
+    analyze(client, other)
+    wait_for(other["id"], "done")
+
+
+def test_jobs_interrupted_by_closing_the_app(client, settings, add_song, use_worker):
+    use_worker("import time; time.sleep(60)")
+    song = add_song()
+    analyze(client, song, kinds=["beats"])
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as restarted:
+        [job] = restarted.get(f"/api/songs/{song['id']}/jobs").json()
+        assert job["status"] == "failed" and "closed" in job["error"]
+
+
+def test_wrong_model_for_the_job(client, add_song):
+    song = add_song()
+    body = {"kinds": ["beats"], "models": {"beats": DEFAULT_MODEL["chords"]}}
+    assert client.post(f"/api/songs/{song['id']}/analyze", json=body).status_code == 422
+
+
+def weights_file(tmp_path, url, content=b"weights"):
+    import hashlib
+
+    spec = MODELS[DEFAULT_MODEL["beats"]]
+    digest = hashlib.sha256(content).hexdigest()
+    return replace(spec, weights=replace(spec.weights, url=url, sha256=digest))
+
+
+def test_weights_are_verified(tmp_path):
+    def quiet(*_):
+        pass
+
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"weights")
+    spec = weights_file(tmp_path, source.as_uri())
+    folder = tmp_path / "w"
+    folder.mkdir()
+    with pytest.raises(WeightsError, match="not downloaded yet"):
+        ensure_weights(spec, folder, True, quiet)
+    path = ensure_weights(spec, folder, False, quiet)
+
+    path.write_bytes(b"corrupt")
+    with pytest.raises(WeightsError, match="damaged"):
+        ensure_weights(spec, folder, True, quiet)
+    assert ensure_weights(spec, folder, False, quiet).read_bytes() == b"weights"  # repaired
+
+    path.unlink()
+    source.write_bytes(b"tampered")
+    with pytest.raises(WeightsError, match="does not match"):
+        ensure_weights(spec, folder, False, quiet)
+    missing = weights_file(tmp_path, (tmp_path / "gone").as_uri())
+    with pytest.raises(WeightsError, match="could not be downloaded"):
+        ensure_weights(missing, folder, False, quiet)
+    assert list(folder.iterdir()) == []
+
+
+def test_worker_command_is_the_real_one():
+    assert jobs_module.WORKER[-1] == "guitar_ai.analysis.worker"

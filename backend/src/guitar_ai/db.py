@@ -1,0 +1,80 @@
+"""SQLite storage for metadata. Audio and predictions live on the filesystem."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+SCHEMA_VERSION = 1
+
+SCHEMA = """
+CREATE TABLE songs (
+    id TEXT PRIMARY KEY,
+    source_hash TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    artist TEXT,
+    original_filename TEXT NOT NULL,
+    format TEXT NOT NULL,
+    sample_rate INTEGER NOT NULL,
+    channels INTEGER NOT NULL,
+    duration REAL NOT NULL,
+    created_at REAL NOT NULL,
+    last_opened_at REAL
+);
+-- One row per inference that finished. Rows are never updated.
+CREATE TABLE runs (
+    id TEXT PRIMARY KEY,
+    cache_key TEXT NOT NULL,
+    source_hash TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    info TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+CREATE INDEX runs_by_key ON runs (cache_key, created_at);
+-- Which run a song currently shows for each kind of analysis.
+CREATE TABLE active_runs (
+    song_id TEXT NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    run_id TEXT NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    PRIMARY KEY (song_id, kind)
+);
+CREATE TABLE jobs (
+    id TEXT PRIMARY KEY,
+    song_id TEXT NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    stage TEXT,
+    progress REAL,
+    error TEXT,
+    from_cache INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    finished_at REAL
+);
+"""
+
+
+class Database:
+    def __init__(self, path: Path):
+        self.path = path
+        with self.connect() as db:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                db.executescript(SCHEMA)
+                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            elif version != SCHEMA_VERSION:
+                raise RuntimeError(f"Unsupported database version {version} in {path}")
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        """One short transaction. Connections are cheap and never shared by threads."""
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()

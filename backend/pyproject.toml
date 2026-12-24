@@ -31,6 +31,7 @@ packages = ["src/guitar_ai"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+pythonpath = ["tests"]
 markers = ["model: runs a real neural network (needs downloaded weights)"]
 
 [tool.ruff]

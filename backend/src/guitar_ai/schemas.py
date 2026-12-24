@@ -1,0 +1,148 @@
+"""The app's shared musical and API types.
+
+Rules that every type follows:
+* times are seconds in the canonical audio file, never MIDI ticks or frames;
+* confidence is ``None`` when a model does not provide one;
+* provenance (``ModelRun``) says exactly which model produced a result.
+
+Notes, frets and techniques arrive with tablature in Milestone 4.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from .models.base import AnalysisKind
+
+JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
+SmoothingLevel = Literal["off", "light", "standard"]
+
+
+class Song(BaseModel):
+    id: str
+    title: str
+    artist: str | None = None
+    original_filename: str
+    format: str
+    sample_rate: int
+    channels: int
+    duration: float
+    created_at: float
+    last_opened_at: float | None = None
+    analyzed: list[AnalysisKind] = Field(default_factory=list)
+
+
+class SongUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    artist: str | None = Field(default=None, max_length=300)
+
+
+class ImportResult(BaseModel):
+    song: Song
+    already_in_library: bool
+
+
+class ModelRun(BaseModel):
+    """Provenance and measured cost of one inference."""
+
+    id: str
+    model_id: str
+    model_name: str
+    model_version: str
+    adapter_version: int
+    checkpoint_sha256: str
+    device: str
+    audio_seconds: float
+    load_seconds: float
+    process_seconds: float
+    peak_memory_mb: float
+    created_at: float
+
+
+class BeatEvent(BaseModel):
+    time: float
+    position: int | None  # 1 = downbeat; None before any downbeat is known
+    confidence: float | None
+
+
+class Measure(BaseModel):
+    number: int  # 0 is a pickup before the first detected downbeat
+    start: float
+    end: float
+    beats: int
+
+
+class TempoPoint(BaseModel):
+    time: float
+    bpm: float
+
+
+class TempoMap(BaseModel):
+    bpm: float | None  # median over the song
+    points: list[TempoPoint]
+    varies: bool
+
+
+class BeatAnalysis(BaseModel):
+    beats: list[BeatEvent]
+    measures: list[Measure]
+    tempo: TempoMap
+    beats_per_measure: int | None  # most common count, never assumed
+    meter_agreement: float | None  # share of full measures with that count
+    run: ModelRun
+
+
+class ChordEvent(BaseModel):
+    start: float
+    end: float
+    label: str  # model vocabulary, e.g. "A:min7", or "N" for no chord
+    root: str | None
+    quality: str | None
+    confidence: float | None  # mean softmax probability; not calibrated
+
+
+class ChordAnalysis(BaseModel):
+    chords: list[ChordEvent]
+    smoothing: SmoothingLevel
+    raw_count: int  # chords in the untouched prediction
+    run: ModelRun
+
+
+class Job(BaseModel):
+    id: str
+    song_id: str
+    kind: AnalysisKind
+    model_id: str
+    status: JobStatus
+    stage: str | None = None
+    progress: float | None = None
+    error: str | None = None
+    from_cache: bool = False
+    created_at: float
+    finished_at: float | None = None
+
+
+class AnalyzeRequest(BaseModel):
+    kinds: list[AnalysisKind] = Field(default_factory=lambda: ["beats", "chords"], min_length=1)
+    models: dict[AnalysisKind, str] = Field(default_factory=dict)
+    force: bool = False  # run again even if a cached result exists
+
+
+class ModelInfo(BaseModel):
+    id: str
+    kind: AnalysisKind
+    name: str
+    description: str
+    version: str
+    weights_license: str
+    size_bytes: int
+    installed: bool
+
+
+class Health(BaseModel):
+    status: Literal["ok", "degraded"]
+    version: str
+    ffmpeg: bool
+    models: list[ModelInfo]
