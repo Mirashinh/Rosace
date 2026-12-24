@@ -36,7 +36,7 @@ one real song and slightly worse on another: see [benchmarks.md](benchmarks.md).
 
 | Model | Milestone | Weights | Licence | Notes |
 |---|---|---|---|---|
-| [Guitab E25](https://github.com/DanieleMorotti/guitab) | 4 | 25 MB, safetensors | Code MIT, **weights CC BY-NC-SA 4.0** | Trained on solo steel-string guitar. Author reports about 85 % of notes right on clean recordings and has not tested heavy distortion. No results given for separated stems. |
+| [Guitab E25](https://github.com/DanieleMorotti/guitab) | 4 | 25 MB, safetensors | Code MIT, **weights CC BY-NC-SA 4.0** | Trained on solo steel-string guitar. Author reports about 85 % of notes right on clean recordings and has not tested heavy distortion. No results given for separated stems; a first trial here was promising, see [benchmarks](benchmarks.md). Runs with the libraries already installed. Standard tuning only. |
 | [MuScriptor](https://github.com/muscriptor/muscriptor) small, medium | 5 | 412 MB, 1.2 GB | Code MIT, **weights CC BY-NC 4.0** | Requires a Hugging Face login and accepting the licence (automatic approval). |
 | [Klangio strumming](https://github.com/Klangio/guitar-strumming-transcription) | 5 | 134 MB, Git LFS | Apache 2.0 | Acoustic strumming. Checkpoint not yet inspected for safety. |
 

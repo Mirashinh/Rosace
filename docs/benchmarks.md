@@ -136,3 +136,22 @@ closer). Stored stems take about 18 MB per minute.
 In the browser: 0.4 s to load the stems of a 204 s song and 1.6 s for 817 s, no gap in the recorded
 output while they are swapped in, and no dropouts at 100% and 50% speed. None of this says how
 *clean* the separation sounds.
+
+## Guitab E25 on one separated guitar
+
+A trial before Milestone 4, on "Risk It All" (204 s, guitar with a full band). There is no correct
+tab to compare with, so these figures say whether the notes *fit the sound*, not whether they are
+right. Code `b2537dc`, weights `883d88c`, threshold 0.45 (the model's own).
+
+| | Separated guitar | Full recording |
+|---|---|---|
+| Notes found | 1019 | 1487 |
+| Pitch clearly present in the separated guitar | 91% (wrong notes: 22%) | 71% (24%) |
+| Pitch belongs to the chord ChordMini found | 86% (chance: 32%) | 83% (32%) |
+| Starts on an attack of the guitar | 76% | 49% |
+| Attacks that got a note | 91% | 87% |
+| Note groups stretching over more than 4 frets | 19 of 238 | 61 of 341 |
+
+It takes about 3 s, and MPS and CPU give identical notes. Transcribe the separated guitar, not the
+full recording. "Clearly present" means over 6 dB louder than the neighbouring semitones. An octave
+error can pass both pitch checks, and none of them tests the choice of string.
