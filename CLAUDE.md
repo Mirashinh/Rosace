@@ -7,7 +7,7 @@ understand the engineering: explain significant decisions in plain language.
 Full specification: [PROJECT_SPEC.md](PROJECT_SPEC.md). Read the relevant section
 when needed; do not load all of it every session. Progress: [ROADMAP.md](ROADMAP.md).
 
-**Current state:** Milestones 0-2 done (player, beats, chords). Next: Milestone 3, stems.
+**Current state:** Milestones 0-3 done (player, video, beats, chords, stems). Next: Milestone 4, tabs.
 
 ## Commands
 
@@ -48,6 +48,7 @@ the real library is never touched.
 - **One clock:** anything that moves uses `useFrame` or `useActiveIndex`. No timers.
 - **Video is silent and follows the audio** (`lib/video.ts`). Its second 0 is the FLAC's second 0.
 - Stems must play through the same stretch node as extra channels, never separate players.
+  The player's "other" is the recording minus the five named stems, so a full mix is exact.
 
 ## Adding a model
 

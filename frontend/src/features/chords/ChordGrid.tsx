@@ -14,7 +14,8 @@ interface GridProps {
 }
 
 export function ChordGrid({ measures, chords, beats }: GridProps) {
-  const peaks = useApp((s) => s.peaks);
+  // Rests of the guitar once it is separated, otherwise of the whole recording.
+  const peaks = useApp((s) => s.guitarPeaks ?? s.peaks);
   const duration = useApp((s) => s.song?.duration ?? 0);
   const rests = useMemo(
     () => (peaks ? findRests(beats, duration, peaks) : undefined),

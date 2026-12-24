@@ -17,6 +17,7 @@ dependencies = [
     "torchaudio>=2.4",
     "beat-this==1.1.0",
     "yt-dlp[default]>=2026.12.12",
+    "demucs==4.1.0",
 ]
 
 [project.scripts]
@@ -45,3 +46,7 @@ extend-exclude = ["src/guitar_ai/models/chordmini/vendor"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["B008"]
+
+# Apple Silicon only: Demucs asks for an old PyTorch on Intel Macs.
+[tool.uv]
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]

@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from .models.base import AnalysisKind
+from .models.base import AnalysisKind, StemName
 
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 ChordLevel = Literal["standard", "simple", "beginner"]
@@ -125,6 +125,14 @@ class ChordAnalysis(BaseModel):
     chords: list[ChordEvent]
     level: ChordLevel
     raw_count: int  # chords in the untouched prediction
+    run: ModelRun
+
+
+class StemAnalysis(BaseModel):
+    """The instruments, in mixer order. Together they add up to the recording."""
+
+    stems: list[StemName] = ["guitar", "vocals", "bass", "drums", "piano", "other"]
+    levels: dict[StemName, float]  # average loudness against the whole recording, in dB
     run: ModelRun
 
 

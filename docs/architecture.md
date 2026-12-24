@@ -43,11 +43,20 @@ A video follows the same clock. It is silent, and `lib/video.ts` compares it wit
 position on every frame: it speeds up or slows down slightly to close a small gap and jumps
 over a large one. The sound never waits for the picture.
 
+## Separate instruments
+
+The six stems use about 140 MB of memory per minute, so a song opens with the original
+recording. The first touch of the mixer calls `engine.replace()`: the stems load in the
+background, start at the same moment on a new stretch node, and a 40 ms crossfade hides the
+change. All twelve channels go through that one node. `lib/mixer.ts` turns mute, solo and volume
+into one gain per stem.
+
 ## Raw versus interpreted
 
 | Stored, never changed | Computed on request |
 |---|---|
 | beat and downbeat times, frame logits | steady beats, measures, meter, tempo map |
+| six stems, as the model returned them | "rest": the recording minus the five named stems |
 | 170 chord scores per 93 ms frame | chords at each level (Standard, Simple, Beginner) |
 
 The chord *grid* also places each chord on its nearest beat, as written charts do. The
@@ -57,8 +66,6 @@ timeline and the active chord keep the detected times.
 
 - **New model:** one adapter and one `ModelSpec`. See "Adding a model" in `CLAUDE.md`.
 - **New audio engine:** implement `AudioEngine`, change one line in `services/store.ts`.
-- **Stems:** `engine.load()` already accepts several sources, plays them on one clock and
-  gives each its own gain.
 - **Tablature:** a second view beside `ChordGrid` in `Workspace.tsx`.
 
 ## Study in this order

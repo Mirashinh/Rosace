@@ -19,17 +19,20 @@ FAKE_OK = """
 import json, sys, numpy as np
 from pathlib import Path
 from guitar_ai.analysis.store import save_raw
-from guitar_ai.models.base import RawBeats, RawChords
+from guitar_ai.models.base import RawBeats, RawChords, RawStems
 request = json.loads(sys.stdin.readline())
 with open(Path(request["weights_dir"]) / "calls.txt", "a") as log:
     log.write(request["model_id"] + "\\n")
-if "beat" in request["model_id"]:
+if "demucs" in request["model_id"]:
+    names = ["vocals", "guitar", "bass", "drums", "piano", "other"]
+    raw = RawStems(44100, {n: np.full((3 * 44100, 1), 0.01, "f4") for n in names})
+elif "beat" in request["model_id"]:
     t = np.arange(6) * 0.5
     raw = RawBeats(t, t[::3])
 else:
     raw = RawChords(np.eye(2, dtype="f4")[[0, 0, 1]] * 9, ["C:maj", "N"], np.arange(4.0))
 print(json.dumps({"event": "progress", "stage": "Working", "fraction": 0.5}), flush=True)
-save_raw(Path(request["folder"]), raw)
+save_raw(Path(request["folder"]), raw, Path(request["audio"]))
 cost = dict(audio_seconds=3, load_seconds=0.1, process_seconds=0.2, peak_memory_mb=1)
 print(json.dumps({"event": "done", **cost}), flush=True)
 """
@@ -129,6 +132,27 @@ def test_each_song_keeps_its_own_beat_model(client, settings, add_song, use_work
     wait_for(other["id"], "failed")
     assert (shown(song), shown(other)) == (small, small)
     assert len(calls(settings)) == 4
+
+
+def test_instruments_are_stored_and_deleted_with_the_song(
+    client, settings, add_song, use_worker, wait_for
+):
+    use_worker(FAKE_OK)
+    song = add_song()
+    url = f"/api/songs/{song['id']}"
+    assert client.get(f"{url}/stems").json() is None
+    assert client.get(f"{url}/stems/guitar/audio").status_code == 404
+    analyze(client, song, kinds=["stems"])
+    wait_for(song["id"], "done")
+    assert client.get(f"{url}/stems").json()["run"]["model_id"] == DEFAULT_MODEL["stems"]
+    assert client.get(f"{url}/stems").json()["levels"]["guitar"] < -20  # the stand-in is quiet
+    for name in ("guitar", "other"):
+        assert client.get(f"{url}/stems/{name}/audio").status_code == 200
+    assert len(client.get(f"{url}/stems/guitar/peaks").content) == 3 * 200 * 2
+    assert client.get(f"{url}/stems/rest/audio").status_code == 422
+    assert analyze(client, song, kinds=["stems"])["stems"]["from_cache"]
+    assert client.delete(url).status_code == 204
+    assert list(settings.analysis_dir.iterdir()) == []
 
 
 def test_a_new_chord_model_does_not_invalidate_beats():

@@ -1,5 +1,6 @@
 /** Mirrors backend/src/guitar_ai/schemas.py. All times are in seconds. */
-export type AnalysisKind = 'beats' | 'chords';
+export type AnalysisKind = 'beats' | 'chords' | 'stems';
+export type StemName = 'guitar' | 'vocals' | 'bass' | 'drums' | 'piano' | 'other';
 export type ChordLevel = 'standard' | 'simple' | 'beginner';
 
 export interface Song {
@@ -79,6 +80,14 @@ export interface ChordAnalysis {
   chords: ChordEvent[];
   level: ChordLevel;
   raw_count: number;
+  run: ModelRun;
+}
+
+export interface StemAnalysis {
+  /** In mixer order. Together they add up to the recording. */
+  stems: StemName[];
+  /** Average loudness against the whole recording, in dB. */
+  levels: Record<StemName, number>;
   run: ModelRun;
 }
 

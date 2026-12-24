@@ -1,8 +1,9 @@
 import { ChevronDown, Metronome as MetronomeIcon, RotateCcw, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, Fader, IconButton, Meter, SectionTitle } from '../../lib/ui';
+import { gainOf, isAbsent, presetOf, type Preset } from '../../lib/mixer';
 import { isBusy, useApp } from '../../services/store';
-import type { AnalysisKind, ModelRun } from '../../types/music';
+import type { AnalysisKind, ModelRun, StemName } from '../../types/music';
 
 export function SidePanel() {
   return (
@@ -14,6 +15,7 @@ export function SidePanel() {
         <SectionTitle>Analysis</SectionTitle>
         <Module kind="beats" title="Beats and bars" />
         <Module kind="chords" title="Chords" />
+        <Module kind="stems" title="Instruments" />
       </section>
       <Mixer />
     </aside>
@@ -46,7 +48,7 @@ function Module({ kind, title }: { kind: AnalysisKind; title: string }) {
   } else {
     action = (
       <Button className="h-7 px-2.5 text-[12px]" onClick={() => void analyze([kind])}>
-        Analyze
+        {kind === 'stems' ? 'Separate' : 'Analyze'}
       </Button>
     );
   }
@@ -60,7 +62,10 @@ function Module({ kind, title }: { kind: AnalysisKind; title: string }) {
       {run ? (
         <ModelChoice kind={kind} title={title} run={run} />
       ) : (
-        <p className="text-[12px] text-faint">{model?.name}</p>
+        <p className="text-[12px] text-faint" title={model?.description}>
+          {model?.name}
+          {model && !model.installed && `, ${Math.ceil(model.size_bytes / 1e6)} MB download`}
+        </p>
       )}
       {busy && (
         <div className="pt-2.5">
@@ -87,7 +92,13 @@ function ModelChoice({ kind, title, run }: { kind: AnalysisKind; title: string; 
   const job = useApp((s) => s.jobs[kind]);
   const { chooseModel } = useApp.getState();
   const choices = models?.filter((m) => m.kind === kind) ?? [];
-  if (choices.length < 2) return <p className="text-[12px] text-faint">{run.model_name}</p>;
+  if (choices.length < 2) {
+    return (
+      <p className="text-[12px] text-faint" title={choices[0]?.description}>
+        {run.model_name}
+      </p>
+    );
+  }
 
   const selected = isBusy(job) ? job!.model_id : run.model_id;
   return (
@@ -130,26 +141,118 @@ function Cost({ run }: { run: ModelRun }) {
 function Mixer() {
   const volume = useApp((s) => s.volume);
   const setVolume = useApp((s) => s.setVolume);
+  const separated = useApp((s) => s.stems !== null);
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>Mixer</SectionTitle>
       <div>
         <div className="flex items-center justify-between">
-          <h3 className="font-medium">Original recording</h3>
+          <h3 className="font-medium">{separated ? 'Everything' : 'Original recording'}</h3>
           <span className="tabular text-[11px] text-faint">{Math.round(volume * 100)}</span>
         </div>
         <Fader
-          aria-label="Original recording volume"
+          aria-label="Volume"
           value={volume}
           onChange={setVolume}
           className="w-full"
         />
       </div>
+      {separated ? (
+        <Instruments />
+      ) : (
+        <p className="text-[12px] leading-relaxed text-faint">
+          Separate the instruments to mute the guitar, or to hear it alone.
+        </p>
+      )}
       <Metronome />
-      <p className="text-[12px] leading-relaxed text-faint">
-        Separate guitar, bass, drums and vocals are not available yet.
-      </p>
     </section>
+  );
+}
+
+const PRESETS: Option<Preset>[] = [
+  { value: 'all', label: 'Full mix', hint: 'Everyone, exactly as in the recording' },
+  { value: 'guitar', label: 'Guitar', hint: 'Only the guitars, to learn the part' },
+  { value: 'backing', label: 'No guitar', hint: 'Everyone but the guitars, to play it yourself' },
+];
+
+const STEM_LABELS: Record<StemName, { label: string; hint: string }> = {
+  guitar: { label: 'Guitar', hint: 'All guitars together: lead and rhythm are not separated' },
+  vocals: { label: 'Vocals', hint: 'Lead and backing vocals' },
+  bass: { label: 'Bass', hint: 'Bass guitar or synth bass' },
+  drums: { label: 'Drums', hint: 'Drums and percussion' },
+  piano: { label: 'Piano', hint: 'The least reliable: other instruments often leak into it' },
+  other: { label: 'Other', hint: 'Everything the other five do not contain' },
+};
+
+function Instruments() {
+  const { stems, levels } = useApp((s) => s.stems!);
+  const mix = useApp((s) => s.mix);
+  const loading = useApp((s) => s.mixing === 'loading');
+  const { setChannel, setPreset } = useApp.getState();
+  return (
+    <div className="flex flex-col gap-2" aria-busy={loading}>
+      <Choice label="What to hear" options={PRESETS} value={presetOf(mix)} onChange={setPreset} />
+      <ul className="flex flex-col">
+        {stems.map((name) => {
+          const { label, hint } = STEM_LABELS[name];
+          const absent = isAbsent(levels[name]);
+          const dim = absent || gainOf(mix, name) === 0;
+          const { volume, muted, solo } = mix[name];
+          return (
+            <li key={name} className="flex h-7 items-center gap-2">
+              <span
+                title={absent ? 'Almost silent in this recording' : hint}
+                className={`w-[46px] shrink-0 text-[12px] ${dim ? 'text-faint' : ''}`}
+              >
+                {label}
+              </span>
+              <Fader
+                aria-label={`${label} volume`}
+                value={volume}
+                onChange={(value) => setChannel(name, { volume: value })}
+                className={`min-w-0 flex-1 ${dim ? 'opacity-45' : ''}`}
+              />
+              <Toggle
+                label={`Mute ${label.toLowerCase()}`}
+                on={muted}
+                onClick={() => setChannel(name, { muted: !muted })}
+              >
+                M
+              </Toggle>
+              <Toggle
+                label={`Solo ${label.toLowerCase()}`}
+                on={solo}
+                onClick={() => setChannel(name, { solo: !solo })}
+              >
+                S
+              </Toggle>
+            </li>
+          );
+        })}
+      </ul>
+      <p role="status" className="min-h-4 text-[12px] leading-snug text-faint">
+        {loading
+          ? 'Loading the instruments'
+          : isAbsent(levels.guitar) && 'Almost no guitar was found in this recording.'}
+      </p>
+    </div>
+  );
+}
+
+function Toggle(props: { label: string; on: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={props.label}
+      aria-pressed={props.on}
+      title={props.label}
+      onClick={props.onClick}
+      className={`grid size-5 shrink-0 place-items-center rounded-[4px] text-[11px] font-semibold transition-colors ${
+        props.on ? 'bg-brass-dim text-brass' : 'bg-raised text-muted hover:bg-hover hover:text-ink'
+      }`}
+    >
+      {props.children}
+    </button>
   );
 }
 
@@ -168,23 +271,23 @@ const READINGS: Option[] = [
   { value: false, label: 'As detected', hint: 'Exactly what the model heard, mistakes included' },
 ];
 
-interface Option {
-  value: boolean;
+interface Option<T = boolean> {
+  value: T;
   label: string;
   hint: string;
 }
 
-function Choice(props: {
+function Choice<T>(props: {
   label: string;
-  options: Option[];
-  value: boolean;
-  onChange: (value: boolean) => void;
+  options: Option<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
 }) {
   return (
     <div
       role="radiogroup"
       aria-label={props.label}
-      className="grid grid-cols-2 rounded-control bg-raised p-0.5 text-[12px] text-muted"
+      className="grid auto-cols-fr grid-flow-col rounded-control bg-raised p-0.5 text-[12px] text-muted"
     >
       {props.options.map(({ value, label, hint }) => (
         <button

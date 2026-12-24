@@ -120,11 +120,13 @@ function AnalyzePrompt() {
   const jobs = useApp((s) => s.jobs);
   const analyze = useApp((s) => s.analyze);
   const models = useApp((s) => s.health?.models);
-  const missing = (models ?? []).filter((model) => !model.installed);
+  // The first model of each kind is the one a first analysis uses.
+  const defaults = ['beats', 'chords'].map((kind) => models?.find((m) => m.kind === kind));
+  const missing = defaults.filter((model) => model !== undefined && !model.installed);
   const running = [jobs.beats, jobs.chords].find((job) => job?.status === 'running');
   const busy = isBusy(jobs.beats) || isBusy(jobs.chords);
   const failed = [jobs.beats, jobs.chords].find((job) => job?.status === 'failed');
-  const megabytes = Math.ceil(missing.reduce((sum, m) => sum + m.size_bytes, 0) / 1e6);
+  const megabytes = Math.ceil(missing.reduce((sum, m) => sum + m!.size_bytes, 0) / 1e6);
   return (
     <section className="grid min-h-0 min-w-0 flex-1 place-items-center p-8">
       <div className="w-[340px] text-center">

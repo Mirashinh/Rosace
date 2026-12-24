@@ -8,11 +8,12 @@ const AROUND = 16; // beats on each side
 const LISTEN = 0.85;
 
 /**
- * Start times of the beats on which the whole recording falls silent.
+ * Start times of the beats on which a signal falls silent: the whole recording,
+ * or the guitar alone once the instruments are separated.
  *
  * Loudness is compared with the passage, not with the song, so a soft intro is
- * not full of rests. This hears the mix: a guitar resting while others play is
- * only audible once instruments are separated.
+ * not full of rests. Do not use it on an instrument that is hardly there: what is
+ * left is noise from the others, which comes and goes at random.
  */
 export function findRests(beats: BeatEvent[], end: number, peaks: Int8Array): Set<number> {
   const levels = beats.map((beat, i) => {

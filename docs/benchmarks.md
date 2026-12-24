@@ -118,3 +118,21 @@ frame was due when it appeared. At 30 fps a perfect player scores between 0 and 
 | 2-second loop | 22 ms | 58 ms, just after each jump |
 
 This compares the picture with the audio engine's clock, not with a microphone at the speaker.
+
+## Separating instruments
+
+Three real songs through the app, Demucs `htdemucs_6s` on MPS. Peak memory is of the process.
+
+| Recording | Process | Speed | Peak memory |
+|---|---|---|---|
+| 204 s | 9.4 s | 22x real time | - |
+| 361 s | 17 s | 22x real time | 2.3 GB |
+| 817 s | 38 s | 22x real time | 3.6 GB |
+
+One 204 s song, whole process including start-up: PyTorch MPS 10.9 s, `demucs-mlx` 5.9 s.
+On a 40 s excerpt, difference from PyTorch on CPU: MPS 103 to 126 dB, MLX 28 to 62 dB (higher is
+closer). Stored stems take about 18 MB per minute.
+
+In the browser: 0.4 s to load the stems of a 204 s song and 1.6 s for 817 s, no gap in the recorded
+output while they are swapped in, and no dropouts at 100% and 50% speed. None of this says how
+*clean* the separation sounds.

@@ -7,6 +7,7 @@ from importlib import import_module
 from .base import AnalysisKind, ModelSpec, WeightFile
 
 _CHORDMINI_COMMIT = "aa6e3a8d7b017f082fd2aaff9329d5c26af49c03"
+_DEMUCS_WEIGHTS_COMMIT = "3c5ee475be622df764938de97e4281a7b07ffa58"
 
 # The first model of each kind is the default, and the interface lists them in this order.
 MODELS: dict[str, ModelSpec] = {
@@ -70,12 +71,34 @@ MODELS: dict[str, ModelSpec] = {
             homepage="https://github.com/ptnghia-j/ChordMini",
             device="cpu",
         ),
+        ModelSpec(
+            id="demucs-htdemucs-6s",
+            kind="stems",
+            name="Demucs 6 stems",
+            description="Vocals, guitar, bass, drums, piano and the rest. All guitars together:"
+            " lead and rhythm are not separated. Piano is its weak point.",
+            adapter="guitar_ai.models.demucs_6s:DemucsSeparator",
+            version="4.1.0",
+            adapter_version=1,
+            weights=WeightFile(
+                url="https://huggingface.co/adefossez/HTDemucs-6s/resolve/"
+                f"{_DEMUCS_WEIGHTS_COMMIT}/5c90dfd2.safetensors",
+                filename="demucs-htdemucs_6s.safetensors",
+                sha256="d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411",
+                size_bytes=54_885_744,
+            ),
+            code_license="MIT",
+            weights_license="Not stated; the author believes non-commercial (CC BY-NC)",
+            homepage="https://github.com/adefossez/demucs",
+            device="mps",
+            config={"shifts": 0, "overlap": 0.25},
+        ),
     ]
 }
 
 DEFAULT_MODEL: dict[AnalysisKind, str] = {
     kind: next(spec.id for spec in MODELS.values() if spec.kind == kind)
-    for kind in ("beats", "chords")
+    for kind in ("beats", "chords", "stems")
 }
 
 

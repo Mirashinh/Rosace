@@ -32,6 +32,9 @@ models; after that, everything except YouTube links works offline.
   Click it to play or pause; **V** makes it larger.
 - Press **Analyze recording** to find beats, bars and chords.
 - Drag across the waveform or across bars to loop them. Drag the ruler to scrub.
+- Press **Separate** to split a recording into guitar, vocals, bass, drums, piano and the rest.
+  Then hear the guitar alone, or play along without it. All guitars stay together: lead and
+  rhythm are not separated. Traces of other instruments remain, most of all in the piano.
 - Settings lists all keyboard shortcuts.
 
 Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. The
@@ -60,5 +63,6 @@ uv lock --project backend --upgrade-package yt-dlp
 
 ## Licences
 
-The two installed models come from MIT-licensed repositories. Some models planned for later
+Beat This! and ChordMini come from MIT-licensed repositories. The code of Demucs is MIT, but its
+author believes the weights are for non-commercial use only. Some models planned for later
 (Guitab, MuScriptor) have non-commercial weights; see the [registry](docs/model_registry.md).

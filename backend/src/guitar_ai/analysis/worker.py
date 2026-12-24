@@ -47,7 +47,7 @@ def main() -> int:
         raw = adapter.predict(audio, progress)
         finished = time.perf_counter()
         progress("Saving", None)
-        save_raw(folder, raw)
+        save_raw(folder, raw, audio)
     except WeightsError as error:
         emit("error", message=str(error))
         return 1

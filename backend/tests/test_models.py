@@ -3,9 +3,12 @@
 These prove timing and wiring. They say nothing about accuracy on real music.
 """
 
+import io
+
 import numpy as np
 import pytest
 import signals
+import soundfile as sf
 
 from guitar_ai.config import PROJECT_ROOT
 from guitar_ai.models.registry import DEFAULT_MODEL, MODELS
@@ -16,7 +19,7 @@ pytestmark = pytest.mark.model
 
 @pytest.fixture(autouse=True)
 def needs_weights():
-    for model_id in DEFAULT_MODEL.values():
+    for model_id in (DEFAULT_MODEL["beats"], DEFAULT_MODEL["chords"]):
         if not is_installed(MODELS[model_id], PROJECT_ROOT / "weights"):
             pytest.skip(f"{model_id} weights are not downloaded")
 
@@ -56,3 +59,36 @@ def test_chord_changes_land_on_the_change(client, add_song, wait_for):
     assert result[0]["end"] == pytest.approx(3.1, abs=0.06)
     assert result[1]["end"] == pytest.approx(5.8, abs=0.06)
     assert result[-1]["end"] == pytest.approx(9.2, abs=0.01)
+
+
+@pytest.mark.parametrize("rate", [44100, 48000])  # the model's own rate, and one to convert
+def test_stems_line_up_and_add_up_to_the_recording(client, settings, add_song, wait_for, rate):
+    if not is_installed(MODELS[DEFAULT_MODEL["stems"]], PROJECT_ROOT / "weights"):
+        pytest.skip("Demucs weights are not downloaded")
+    times = 0.3 + np.arange(20) * 0.5
+    clicks = signals.clicks(times, np.arange(20) % 4 == 0, 10.7, rate)
+    left = signals.tone([110, 220, 330], 10.7, rate) * 0.4 + clicks * 0.5
+    song = add_song(np.stack([left, clicks * 0.5], axis=1), rate=rate)
+    url = f"/api/songs/{song['id']}"
+    client.post(f"{url}/analyze", json={"kinds": ["stems"]})
+    wait_for(song["id"], "done")
+    result = client.get(f"{url}/stems").json()
+    assert set(result["stems"]) == {"vocals", "guitar", "bass", "drums", "piano", "other"}
+
+    def read(path):
+        audio, found = sf.read(io.BytesIO(client.get(path).content), dtype="float32")
+        assert found == rate
+        return audio
+
+    recording = read(f"{url}/audio")
+    stems = [read(f"{url}/stems/{name}/audio") for name in result["stems"]]
+    assert {s.shape for s in stems} == {recording.shape}
+    assert np.abs(sum(stems) - recording).max() < 1e-4  # exact, up to 16-bit rounding
+
+    # "Rest" would hide a shift, so look at what the model itself returned.
+    [folder] = settings.analysis_dir.iterdir()
+    own = sum(sf.read(folder / f"{n}.flac")[0] for n in result["stems"])[:, 0]
+    lags = range(-200, 201)
+    middle = slice(rate, 5 * rate)
+    match = [np.dot(np.roll(own, -lag)[middle], recording[middle, 0]) for lag in lags]
+    assert abs(lags[int(np.argmax(match))]) <= 1

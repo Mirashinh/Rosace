@@ -3,6 +3,15 @@ import type { AudioEngine, LoopRange } from '../audio/engine';
 import { MAX_RATE, MIN_RATE } from '../audio/engine';
 import { StretchEngine } from '../audio/stretchEngine';
 import { buildClicks } from '../lib/metronome';
+import {
+  applyPreset,
+  FULL_MIX,
+  gainOf,
+  isAbsent,
+  type Channel,
+  type Mix,
+  type Preset,
+} from '../lib/mixer';
 import { makeLoop, nextPosition, previousPosition } from '../lib/time';
 import type {
   AnalysisKind,
@@ -12,6 +21,8 @@ import type {
   Job,
   ChordLevel,
   Song,
+  StemAnalysis,
+  StemName,
 } from '../types/music';
 import { api } from './api';
 
@@ -78,7 +89,13 @@ interface AppState extends Preferences {
   peaks: Int8Array | null;
   beats: BeatAnalysis | null;
   chords: ChordAnalysis | null;
+  stems: StemAnalysis | null;
+  /** Null while not separated, and when the recording has hardly any guitar. */
+  guitarPeaks: Int8Array | null;
   jobs: Partial<Record<AnalysisKind, Job>>;
+  mix: Mix;
+  /** Stems use much memory, so they load when the mixer is first touched. */
+  mixing: 'off' | 'loading' | 'on';
 
   audio: AudioEngine['state'];
   rate: number;
@@ -115,6 +132,8 @@ interface AppState extends Preferences {
   /** Show another model's result for this song, running it only if that never happened. */
   chooseModel(kind: AnalysisKind, modelId: string): Promise<void>;
   cancel(kind: AnalysisKind): Promise<void>;
+  setChannel(name: StemName, change: Partial<Channel>): void;
+  setPreset(preset: Preset): void;
   setChordLevel(level: ChordLevel): Promise<void>;
   setSteadyBeats(steady: boolean): Promise<void>;
   togglePanel(): void;
@@ -135,7 +154,16 @@ export const useApp = create<AppState>()((set, get) => {
   };
 
   const loadResult = (kind: AnalysisKind) =>
-    kind === 'beats'
+    kind === 'stems'
+      ? forSong(
+          async (id) => {
+            const stems = await api.stems(id);
+            const present = stems && !isAbsent(stems.levels.guitar);
+            return { stems, guitarPeaks: present ? await api.guitarPeaks(id) : null };
+          },
+          (result) => set(result),
+        )
+      : kind === 'beats'
       ? forSong((id) => api.beats(id, get().steadyBeats), (beats) => {
           if (beats?.steady === !get().steadyBeats) return;
           // After a quick switch and back, an answer for the earlier model may arrive last.
@@ -176,6 +204,34 @@ export const useApp = create<AppState>()((set, get) => {
     void Promise.all(results).catch((e) => get().notify(message(e), 'error'));
   };
 
+  /** Bring what you hear in line with the mixer, loading the instruments if needed. */
+  const applyMix = async (mix: Mix) => {
+    set({ mix });
+    const { song, stems, mixing } = get();
+    if (!song || !stems || mixing === 'loading') return; // a load in progress applies it
+    if (mixing === 'on') {
+      stems.stems.forEach((name) => engine.setSourceGain(name, gainOf(mix, name)));
+      return;
+    }
+    const signal = loading?.signal;
+    set({ mixing: 'loading' });
+    try {
+      const sources = stems.stems.map((id) => ({
+        id,
+        url: api.stemUrl(song.id, id, stems.run.id),
+        gain: gainOf(mix, id),
+      }));
+      await engine.replace(sources, signal);
+      if (signal?.aborted) return;
+      set({ mixing: 'on' });
+      await applyMix(get().mix); // it may have changed while loading
+    } catch (error) {
+      if (signal?.aborted) return;
+      set({ mixing: 'off', mix: FULL_MIX });
+      get().notify(`The instruments could not be loaded. ${message(error)}`, 'error');
+    }
+  };
+
   const refreshJobs = () => forSong(api.jobs, (jobs) => jobs.forEach(receive));
 
   return {
@@ -189,7 +245,11 @@ export const useApp = create<AppState>()((set, get) => {
     peaks: null,
     beats: null,
     chords: null,
+    stems: null,
+    guitarPeaks: null,
     jobs: {},
+    mix: FULL_MIX,
+    mixing: 'off',
     audio: engine.state,
     rate: 1,
     loop: null,
@@ -323,7 +383,11 @@ export const useApp = create<AppState>()((set, get) => {
         peaks: null,
         beats: null,
         chords: null,
+        stems: null,
+        guitarPeaks: null,
         jobs: {},
+        mix: FULL_MIX,
+        mixing: 'off',
         loop: null,
         looping: false,
       });
@@ -334,6 +398,7 @@ export const useApp = create<AppState>()((set, get) => {
           forSong(api.peaks, (peaks) => set({ peaks })),
           loadResult('beats'),
           loadResult('chords'),
+          loadResult('stems'),
           refreshJobs(),
           api.open(id),
         ]);
@@ -360,7 +425,8 @@ export const useApp = create<AppState>()((set, get) => {
         if (get().song?.id === id) {
           loading?.abort();
           await engine.load([]);
-          set({ song: null, lastSongId: null, peaks: null, beats: null, chords: null, jobs: {} });
+          set({ song: null, lastSongId: null, peaks: null, beats: null, chords: null });
+          set({ stems: null, guitarPeaks: null, jobs: {}, mix: FULL_MIX, mixing: 'off' });
         }
         set({ songs: get().songs.filter((s) => s.id !== id) });
       } catch (error) {
@@ -460,6 +526,11 @@ export const useApp = create<AppState>()((set, get) => {
         get().notify(message(error), 'error');
       }
     },
+    setChannel(name, change) {
+      const { mix } = get();
+      void applyMix({ ...mix, [name]: { ...mix[name], ...change } });
+    },
+    setPreset: (preset) => void applyMix(applyPreset(get().mix, preset)),
     async setChordLevel(chordLevel) {
       set({ chordLevel });
       try {

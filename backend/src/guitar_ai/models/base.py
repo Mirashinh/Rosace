@@ -18,7 +18,8 @@ from typing import Literal, Protocol
 
 import numpy as np
 
-AnalysisKind = Literal["beats", "chords"]
+AnalysisKind = Literal["beats", "chords", "stems"]
+StemName = Literal["vocals", "guitar", "bass", "drums", "piano", "other"]
 
 # Called with (stage, fraction). Fraction is None when it cannot be measured.
 ProgressFn = Callable[[str, float | None], None]
@@ -74,6 +75,14 @@ class RawChords:
     extras: dict[str, np.ndarray] = field(default_factory=dict)
 
 
+@dataclass
+class RawStems:
+    """One signal per instrument, sample for sample as long as the recording."""
+
+    rate: int
+    stems: dict[str, np.ndarray]  # StemName -> (frames, channels), float32
+
+
 class BeatTracker(Protocol):
     def load(self, weights: Path, device: str) -> None: ...
     def predict(self, audio: Path, progress: ProgressFn) -> RawBeats: ...
@@ -82,6 +91,11 @@ class BeatTracker(Protocol):
 class ChordRecognizer(Protocol):
     def load(self, weights: Path, device: str) -> None: ...
     def predict(self, audio: Path, progress: ProgressFn) -> RawChords: ...
+
+
+class SourceSeparator(Protocol):
+    def load(self, weights: Path, device: str) -> None: ...
+    def predict(self, audio: Path, progress: ProgressFn) -> RawStems: ...
 
 
 def load_mono(path: Path, sample_rate: int) -> np.ndarray:

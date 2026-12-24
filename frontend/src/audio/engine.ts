@@ -35,6 +35,11 @@ export interface AudioEngine {
   readonly state: EngineState;
   /** Load one or more sources that always play in lockstep on one clock. */
   load(sources: AudioSource[], signal?: AbortSignal): Promise<void>;
+  /**
+   * Swap the sources without interrupting: position, speed, loop and playback
+   * continue. The current sources keep sounding until the new ones are ready.
+   */
+  replace(sources: AudioSource[], signal?: AbortSignal): Promise<void>;
   play(): Promise<void>;
   pause(): void;
   seek(seconds: number): void;

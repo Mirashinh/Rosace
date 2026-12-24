@@ -20,6 +20,7 @@ from .analysis.store import AnalysisStore
 from .audio import AudioError
 from .config import Settings
 from .library import Library
+from .models.base import StemName
 from .models.registry import MODELS
 from .models.weights import is_installed
 from .schemas import (
@@ -33,6 +34,7 @@ from .schemas import (
     ModelInfo,
     Song,
     SongUpdate,
+    StemAnalysis,
     YouTubeImport,
 )
 from .youtube import ImportCancelled, watch_url
@@ -178,6 +180,24 @@ def song_beats(s: S, song_id: str, steady: bool = True) -> BeatAnalysis | None:
 @router.get("/songs/{song_id}/chords")
 def song_chords(s: S, song_id: str, level: ChordLevel = "standard") -> ChordAnalysis | None:
     return s.store.chords(s.library.get(song_id).id, level)
+
+
+@router.get("/songs/{song_id}/stems")
+def song_stems(s: S, song_id: str) -> StemAnalysis | None:
+    return s.store.stems(s.library.get(song_id).id)
+
+
+@router.get("/songs/{song_id}/stems/{name}/audio")
+def stem_audio(s: S, song_id: str, name: StemName) -> FileResponse:
+    """For "other", everything that is not in a named stem."""
+    filename = "rest.flac" if name == "other" else f"{name}.flac"
+    return _file(s.store.stem_file(song_id, filename), "audio/flac")
+
+
+@router.get("/songs/{song_id}/stems/guitar/peaks")
+def guitar_peaks(s: S, song_id: str) -> FileResponse:
+    """Like the peaks of the recording, for the guitar alone."""
+    return _file(s.store.stem_file(song_id, "guitar.i8"), "application/octet-stream")
 
 
 # Job routes are async so they run on the event loop that owns the queue.

@@ -29,25 +29,26 @@
 - [x] MP4 import, with the picture in time with sound, chords and bars
 - [x] YouTube links, downloaded once and then available offline
 
+### Milestone 3: guitar isolation
+- [x] MLX and original Demucs compared: the original on MPS is fast enough and exact
+- [x] `SourceSeparator` adapter; stems cached and sample-aligned with the canonical file
+- [x] Six stereo stems through one stretch node, swapped in without interrupting playback
+- [x] Mixer: mute, solo, volume, and presets for guitar only and no guitar
+- [x] Rests of the guitar itself, when the recording has a guitar
+
 ## Waiting for a real recording
 - [ ] Judge beats and chords by ear on authorized music (put files in `data/inbox/`)
+- [ ] Judge the separated guitar, and the rests found in it, by ear
 - [x] Compare Beat This! `small0` with `final0`: neither wins on both songs, so it is a per-song choice
 - [ ] Compare BTC-CL with 2E1D, if the chords disappoint
 
-## Next: Milestone 3, guitar isolation
-- [ ] Compare MLX and original Demucs (`htdemucs_6s`) for speed and equality
-- [ ] `SourceSeparator` adapter; stems cached and sample-aligned with the canonical file
-- [ ] Six stereo stems through the existing single stretch node
-- [ ] Rests of the guitar itself, measured on its stem
-- [ ] Mixer: mute, solo, volume; original and stems never sound together by default
-
-## Later
-
-### Milestone 4: tablature
+## Next: Milestone 4, tablature
 - [ ] Guitab E25 adapter, from the original recording or the guitar stem
 - [ ] alphaTab as a renderer following our clock; its synthesizer stays off
 - [ ] **Three views: Chords, Tabs, Both. The chord grid stays.**
 - [ ] Guitar Pro export
+
+## Later
 
 ### Milestone 5: advanced transcription
 - [ ] MuScriptor Small, then Medium (needs a Hugging Face login and licence acceptance)

@@ -110,3 +110,21 @@ only videos you have the right to use. Nothing is downloaded unless a link is su
 
 Only the 11-character video id is taken from the link, and the address is rebuilt from it, so
 playlists, other websites and local files are never opened. `GUITAR_AI_OFFLINE=1` refuses links.
+
+### 20. The original Demucs, not an MLX port
+A 204 s song takes 11 s with PyTorch on MPS and 6 s with `demucs-mlx` 1.6.1, start-up included.
+PyTorch is already installed for the other models, comes from the author, and matched its own CPU
+output within 100 dB; the MLX port differed more (28 to 62 dB). Five seconds, once per song, do
+not justify a second framework. `mlx-demucs`, named in the specification, is much less maintained.
+
+Random shifts are off, so the same recording always gives the same stems.
+
+### 21. A full mix is exactly the recording
+Separated stems do not add up to the original. The five named stems are subtracted from the
+recording, and what remains is played as "Other". With every fader up you hear the recording, so
+the original never has to play next to its stems. The model's own "other" stays on disk, untouched.
+
+### 22. An instrument that is hardly there is shown as such
+Demucs always returns six stems. One that is 25 dB below the recording is mostly leakage, so the
+mixer dims it, and rests are not read from such a guitar. The limit is a choice, set after seeing
+three songs: present instruments were at most 21 dB below, absent ones at least 32 dB.

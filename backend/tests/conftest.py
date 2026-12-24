@@ -24,9 +24,9 @@ def client(settings: Settings):
 
 @pytest.fixture
 def add_song(client: TestClient, tmp_path: Path):
-    def add(samples=None, name: str = "tone.wav") -> dict:
+    def add(samples=None, name: str = "tone.wav", rate: int = signals.RATE) -> dict:
         samples = signals.tone([220, 330], 3) if samples is None else samples
-        path = signals.write(tmp_path / name, samples)
+        path = signals.write(tmp_path / name, samples, rate)
         response = client.post("/api/songs", files={"file": (name, path.read_bytes())})
         assert response.status_code == 201, response.text
         return response.json()["song"]

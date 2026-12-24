@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { formatTime } from '../../lib/time';
 import { IconButton, Meter, SectionTitle } from '../../lib/ui';
 import { isBusy, useApp } from '../../services/store';
-import type { Song } from '../../types/music';
+import type { AnalysisKind, Song } from '../../types/music';
 import { ConfirmDelete } from './ConfirmDelete';
 import { ImportButton } from './ImportButton';
 import { LinkImport } from './LinkImport';
@@ -76,13 +76,14 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
 
 function SongRow({ song, onDelete }: { song: Song; onDelete: () => void }) {
   const current = useApp((s) => s.song?.id === song.id);
-  const busy = useApp((s) => current && (isBusy(s.jobs.beats) || isBusy(s.jobs.chords)));
+  const busy = useApp((s) => current && Object.values(s.jobs).some(isBusy));
   const open = useApp((s) => s.openSong);
+  const done = ['beats', 'chords'].filter((kind) => song.analyzed.includes(kind as AnalysisKind));
   const status = busy
     ? 'Analyzing'
-    : song.analyzed.length === 2
+    : done.length === 2
       ? 'Analyzed'
-      : song.analyzed.length === 1
+      : done.length === 1
         ? 'Partly analyzed'
         : null;
   return (

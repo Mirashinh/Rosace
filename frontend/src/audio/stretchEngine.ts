@@ -6,6 +6,8 @@ import { MAX_RATE, MIN_RATE } from './engine';
 
 /** Smooths gain changes so they never click. */
 const GAIN_RAMP = 0.015;
+/** Long enough to hide a change of sources, short enough not to notice. */
+const CROSSFADE = 0.04;
 /** Safety margin for a message to reach the audio thread. */
 const MESSAGE_MARGIN = 0.02;
 
@@ -21,6 +23,22 @@ export function sendSegment(node: StretchNode, segment: Segment): Promise<unknow
   });
 }
 
+/** Everything that belongs to one set of loaded sources. */
+interface Graph {
+  node: StretchNode;
+  master: GainNode;
+  gains: Map<string, GainNode>;
+  /** How far ahead changes must be scheduled. */
+  lead: number;
+  duration: number;
+}
+
+function discard({ node, master }: Graph): void {
+  void node.dropBuffers(); // frees the decoded audio held by the worklet
+  node.disconnect();
+  master.disconnect();
+}
+
 /**
  * Web Audio engine built on Signalsmith Stretch (WASM in an AudioWorklet).
  *
@@ -30,11 +48,8 @@ export function sendSegment(node: StretchNode, segment: Segment): Promise<unknow
  */
 export class StretchEngine implements AudioEngine {
   private context: AudioContext | null = null;
-  private node: StretchNode | null = null;
-  private master: GainNode | null = null;
-  private gains = new Map<string, GainNode>();
+  private graph: Graph | null = null;
   private clock = new PlaybackClock();
-  private lead = 0.1;
   private masterGain = 1;
   private clickTrack: ClickTrack | null = null;
   private clicks: Click[] = [];
@@ -63,34 +78,69 @@ export class StretchEngine implements AudioEngine {
       return;
     }
     this.update({ status: 'loading', playing: false, duration: 0, error: null });
-
     try {
-      const context = (this.context ??= new AudioContext({ latencyHint: 'interactive' }));
-      if (!this.clickTrack) {
-        this.clickTrack = new ClickTrack(context);
-        this.clickTrack.setGain(this.clickGain);
-        this.clickTrack.setClicks(this.clicks);
-      }
-      const buffers = await Promise.all(
-        sources.map(async ({ url }) => {
-          const response = await fetch(url, { signal });
-          if (!response.ok) throw new Error(`Audio could not be read (${response.status})`);
-          return context.decodeAudioData(await response.arrayBuffer());
-        }),
-      );
+      this.graph = await this.build(sources, signal);
+      this.update({ status: 'ready', duration: this.graph.duration });
+    } catch (error) {
+      if (signal?.aborted) return;
+      this.teardownGraph();
+      const message = error instanceof Error ? error.message : 'Audio could not be loaded';
+      this.update({ status: 'error', error: message });
+    }
+  }
+
+  async replace(sources: AudioSource[], signal?: AbortSignal): Promise<void> {
+    const next = await this.build(sources, signal);
+    const previous = this.graph;
+    if (!previous) {
+      discard(next);
+      return;
+    }
+    // From here on, seeks and other changes go to the new graph only.
+    this.graph = next;
+    const at = this.now() + Math.max(previous.lead, next.lead);
+    const segment = this.clock.schedule(at, {});
+    void sendSegment(next.node, segment);
+    if (!segment.playing) {
+      discard(previous);
+      return;
+    }
+    // Both play the same moment, so a short crossfade hides the change.
+    const fade = (gain: AudioParam, from: number, to: number) => {
+      gain.setValueAtTime(from, at);
+      gain.linearRampToValueAtTime(to, at + CROSSFADE);
+    };
+    next.master.gain.value = 0;
+    fade(next.master.gain, 0, this.masterGain);
+    fade(previous.master.gain, this.masterGain, 0);
+    window.setTimeout(() => discard(previous), (at + CROSSFADE - this.now()) * 1000 + 200);
+  }
+
+  /** Decode sources and prepare one stretch node for all of them. */
+  private async build(sources: AudioSource[], signal?: AbortSignal): Promise<Graph> {
+    const context = (this.context ??= new AudioContext({ latencyHint: 'interactive' }));
+    if (!this.clickTrack) {
+      this.clickTrack = new ClickTrack(context);
+      this.clickTrack.setGain(this.clickGain);
+      this.clickTrack.setClicks(this.clicks);
+    }
+    const buffers = await Promise.all(
+      sources.map(async ({ url }) => {
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error(`Audio could not be read (${response.status})`);
+        return context.decodeAudioData(await response.arrayBuffer());
+      }),
+    );
+    signal?.throwIfAborted();
+
+    const node = await SignalsmithStretch(context, {
+      // Unused, but required: with no inputs the idle processor throws and dies.
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [sources.length * 2],
+    });
+    try {
       signal?.throwIfAborted();
-
-      const node = await SignalsmithStretch(context, {
-        // Unused, but required: with no inputs the idle processor throws and dies.
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        outputChannelCount: [sources.length * 2],
-      });
-      if (signal?.aborted) {
-        node.disconnect();
-        signal.throwIfAborted();
-      }
-
       // The worklet pads short channels with nothing, so equalise lengths here.
       const length = Math.max(...buffers.map((b) => b.length));
       const channels = buffers.flatMap((buffer) =>
@@ -101,15 +151,13 @@ export class StretchEngine implements AudioEngine {
         }),
       );
       await node.addBuffers(channels, channels.map((c) => c.buffer));
-      this.lead = (await node.latency()) + MESSAGE_MARGIN;
-      this.connect(context, node, sources);
+      const lead = (await node.latency()) + MESSAGE_MARGIN;
       signal?.throwIfAborted();
-      this.update({ status: 'ready', duration: length / context.sampleRate });
+      const duration = length / context.sampleRate;
+      return { node, lead, duration, ...this.connect(context, node, sources) };
     } catch (error) {
-      if (signal?.aborted) return;
-      this.teardownGraph();
-      const message = error instanceof Error ? error.message : 'Audio could not be loaded';
-      this.update({ status: 'error', error: message });
+      node.disconnect();
+      throw error;
     }
   }
 
@@ -117,6 +165,7 @@ export class StretchEngine implements AudioEngine {
     const master = context.createGain();
     master.gain.value = this.masterGain;
     master.connect(context.destination);
+    const gains = new Map<string, GainNode>();
     const splitter = context.createChannelSplitter(sources.length * 2);
     node.connect(splitter);
     sources.forEach((source, i) => {
@@ -126,15 +175,14 @@ export class StretchEngine implements AudioEngine {
       const gain = context.createGain();
       gain.gain.value = source.gain;
       merger.connect(gain).connect(master);
-      this.gains.set(source.id, gain);
+      gains.set(source.id, gain);
     });
-    this.node = node;
-    this.master = master;
+    return { master, gains };
   }
 
   async play(): Promise<void> {
-    const { context, node } = this;
-    if (!context || !node || this.current.status !== 'ready') return;
+    const { context, graph } = this;
+    if (!context || !graph || this.current.status !== 'ready') return;
     window.clearTimeout(this.suspendTimer);
     if (context.state !== 'running') await context.resume();
     const atEnd = this.clock.latest.position >= this.current.duration - 0.05;
@@ -179,17 +227,17 @@ export class StretchEngine implements AudioEngine {
   }
 
   setLoop(loop: LoopRange | null): void {
-    const past = loop && this.clock.positionAt(this.now() + this.lead) >= loop.end;
+    const past = loop && this.clock.positionAt(this.now() + this.lead()) >= loop.end;
     this.apply({ loop, ...(past && { position: loop.start }) });
   }
 
   setSourceGain(id: string, gain: number): void {
-    this.gains.get(id)?.gain.setTargetAtTime(gain, this.now(), GAIN_RAMP);
+    this.graph?.gains.get(id)?.gain.setTargetAtTime(gain, this.now(), GAIN_RAMP);
   }
 
   setMasterGain(gain: number): void {
     this.masterGain = gain;
-    this.master?.gain.setTargetAtTime(gain, this.now(), GAIN_RAMP);
+    this.graph?.master.gain.setTargetAtTime(gain, this.now(), GAIN_RAMP);
   }
 
   setClicks(clicks: Click[]): void {
@@ -217,10 +265,14 @@ export class StretchEngine implements AudioEngine {
 
   /** Schedule a change just far enough ahead for the stretcher to prepare it. */
   private apply(change: Partial<Omit<Segment, 'at'>>) {
-    const segment = this.clock.schedule(this.now() + this.lead, change);
-    if (this.node) void sendSegment(this.node, segment);
+    const segment = this.clock.schedule(this.now() + this.lead(), change);
+    if (this.graph) void sendSegment(this.graph.node, segment);
     this.clickTrack?.withdraw(segment.at);
     if (segment.playing) this.clickTrack?.plan(this.clock);
+  }
+
+  private lead(): number {
+    return this.graph?.lead ?? 0.1;
   }
 
   private now(): number {
@@ -236,11 +288,8 @@ export class StretchEngine implements AudioEngine {
     window.clearInterval(this.endTimer);
     window.clearTimeout(this.suspendTimer);
     this.clickTrack?.withdraw(0);
-    void this.node?.dropBuffers(); // frees the decoded audio held by the worklet
-    this.node?.disconnect();
-    this.master?.disconnect();
-    this.node = this.master = null;
-    this.gains.clear();
+    if (this.graph) discard(this.graph);
+    this.graph = null;
   }
 
   dispose(): void {

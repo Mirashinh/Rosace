@@ -6,6 +6,8 @@ import type {
   Job,
   ChordLevel,
   Song,
+  StemAnalysis,
+  StemName,
 } from '../types/music';
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
@@ -81,11 +83,13 @@ export const api = {
   },
   videoUrl: (id: string) => `/api/songs/${id}/video`,
   audioUrl: (id: string) => `/api/songs/${id}/audio`,
-  peaks: async (id: string) => {
-    const response = await fetch(`/api/songs/${id}/peaks`);
-    if (!response.ok) throw new Error('The waveform could not be read');
-    return new Int8Array(await response.arrayBuffer());
-  },
+  peaks: async (id: string) =>
+    new Int8Array(await (await call(`/songs/${id}/peaks`)).arrayBuffer()),
+  guitarPeaks: async (id: string) =>
+    new Int8Array(await (await call(`/songs/${id}/stems/guitar/peaks`)).arrayBuffer()),
+  stems: (id: string) => request<StemAnalysis | null>(`/songs/${id}/stems`),
+  /** The run is only there to give every separation its own address. */
+  stemUrl: (id: string, stem: StemName, run: string) => `/api/songs/${id}/stems/${stem}/audio?run=${run}`,
   beats: (id: string, steady: boolean) =>
     request<BeatAnalysis | null>(`/songs/${id}/beats?steady=${steady}`),
   chords: (id: string, level: ChordLevel) =>
