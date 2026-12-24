@@ -7,6 +7,7 @@ import {
   Repeat,
   SkipBack,
   SkipForward,
+  Video,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -22,10 +23,11 @@ export const RATE_STEP = 0.05;
 const NO_MEASURES: Measure[] = [];
 
 export function Transport() {
-  const { audio, rate, volume, loop, looping, panelOpen } = useApp();
+  const { audio, rate, volume, loop, looping, panelOpen, videoSize } = useApp();
   const app = useApp.getState();
   const ready = audio.status === 'ready';
   const hasBars = useApp((s) => (s.beats?.measures.length ?? 0) > 0);
+  const hasVideo = useApp((s) => s.song?.has_video);
   const lastVolume = useRef(volume || 0.8);
 
   return (
@@ -120,6 +122,15 @@ export function Transport() {
           </IconButton>
           <Fader aria-label="Volume" value={volume} onChange={app.setVolume} className="w-20 max-[1120px]:hidden" />
         </div>
+        {hasVideo && (
+          <IconButton
+            label={videoSize === 'hidden' ? 'Show video' : 'Hide video'}
+            active={videoSize !== 'hidden'}
+            onClick={() => app.setVideoSize(videoSize === 'hidden' ? 'small' : 'hidden')}
+          >
+            <Video size={16} />
+          </IconButton>
+        )}
         <IconButton
           label={panelOpen ? 'Hide panel' : 'Show panel'}
           active={panelOpen}

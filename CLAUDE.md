@@ -27,10 +27,11 @@ the real library is never touched.
 
 - MacBook Pro M5, 24 GB, Apple Silicon. No CUDA. Python 3.11 through uv.
 - Free, offline after the first model download, no accounts, no paid APIs.
+- YouTube links are the only network use besides models, and only when the user submits one.
 - Never upload recordings. The server binds to 127.0.0.1 and refuses other origins.
 - Never commit recordings, weights or generated files (`data/`, `weights/`).
 - No model training, Docker, LangChain, MCP or agents without explicit approval.
-- Only authorized, user-provided recordings. Never use the global Python environment or sudo.
+- Only recordings and videos the user has the right to use. Never use the global Python environment or sudo.
 
 ## Architecture rules
 
@@ -45,6 +46,7 @@ the real library is never touched.
 - **The UI uses only the `AudioEngine` interface** (`frontend/src/audio/engine.ts`). Only
   `services/store.ts` names an implementation.
 - **One clock:** anything that moves uses `useFrame` or `useActiveIndex`. No timers.
+- **Video is silent and follows the audio** (`lib/video.ts`). Its second 0 is the FLAC's second 0.
 - Stems must play through the same stretch node as extra channels, never separate players.
 
 ## Adding a model

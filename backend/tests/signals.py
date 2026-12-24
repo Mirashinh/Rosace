@@ -45,3 +45,43 @@ def write(path: Path, samples: np.ndarray, rate: int = RATE) -> Path:
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, path], check=True)
     wav.unlink()
     return path
+
+
+def video(
+    path: Path,
+    flashes: list[float],
+    seconds: float,
+    *,
+    sound_starts: float = 0,
+    codec: str = "libx264",
+    size: str = "320x180",
+) -> Path:
+    """Black video that is white for 0.1 s at each flash, with a click at the same moments.
+
+    ``sound_starts`` begins the audio track that much later than the picture, as
+    some recordings do. Flashes before it are silent.
+    """
+    times = np.array([t - sound_starts for t in flashes if t >= sound_starts])
+    wav = path.with_suffix(".tmp.wav")
+    write(wav, clicks(times, np.ones(len(times)), seconds - sound_starts))
+    lit = "+".join(f"between(t,{t - 0.001},{t + 0.099})" for t in flashes)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y"]
+        + ["-f", "lavfi", "-i", f"color=black:s={size}:r=30:d={seconds}"]
+        + ["-itsoffset", str(sound_starts), "-i", wav]
+        + ["-vf", f"drawbox=color=white:t=fill:enable='{lit}'", "-map", "0:v", "-map", "1:a"]
+        + ["-c:v", codec, "-pix_fmt", "yuv420p", "-c:a", "aac", path],
+        check=True,
+    )
+    wav.unlink()
+    return path
+
+
+def bright_frames(path: Path) -> list[float]:
+    """Times at which a video turns white, as a player shows them."""
+    command = ["ffprobe", "-v", "error", "-f", "lavfi", "-i", f"movie={path},signalstats"]
+    command += ["-show_entries", "frame=pts_time:frame_tags=lavfi.signalstats.YAVG"]
+    rows = subprocess.run([*command, "-of", "csv=p=0"], check=True, capture_output=True, text=True)
+    frames = [[float(v) for v in row.split(",")[:2]] for row in rows.stdout.split()]
+    pairs = zip([(0, 0), *frames], frames, strict=False)
+    return [time for (_, before), (time, light) in pairs if light > 128 >= before]

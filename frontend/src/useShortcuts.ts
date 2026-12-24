@@ -22,6 +22,9 @@ export function useShortcuts() {
         '0': () => app.setRate(1),
         l: app.toggleLoop,
         k: app.toggleMetronome,
+        v: () => {
+          if (app.song?.has_video) app.setVideoSize(app.videoSize === 'large' ? 'small' : 'large');
+        },
         '[': () => app.setLoopEdge('start'),
         ']': () => app.setLoopEdge('end'),
         m: () => {

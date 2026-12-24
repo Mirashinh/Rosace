@@ -13,6 +13,9 @@ export interface Song {
   duration: number;
   created_at: number;
   last_opened_at: number | null;
+  has_video: boolean;
+  /** The web address it was imported from, or null for a file. */
+  source_url: string | null;
   analyzed: AnalysisKind[];
 }
 

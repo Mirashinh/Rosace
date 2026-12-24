@@ -103,3 +103,18 @@ one beat to the next (median).
 | A | 5 | 8 ms | 34 ms | 20 ms | under 1 ms |
 | B, final0 | 16 | 32 ms | 97 ms | 20 ms | under 1 ms |
 | Third song, final0 | 3 | 14 ms | 57 ms | 20 ms | under 1 ms |
+
+## Video in time with the sound
+
+Measured in the browser on a 121 Hz display with a 30 fps flash-and-beep clip: how long ago each
+frame was due when it appeared. At 30 fps a perfect player scores between 0 and 33 ms.
+
+| Situation | Median | Worst |
+|---|---|---|
+| Normal speed | 25 ms | 28 ms |
+| 50% | 28 ms | 38 ms |
+| 150% | -5 ms | -11 ms |
+| After a seek | 24 ms | 27 ms |
+| 2-second loop | 22 ms | 58 ms, just after each jump |
+
+This compares the picture with the audio engine's clock, not with a microphone at the speaker.

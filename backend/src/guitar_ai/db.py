@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE songs (
@@ -21,7 +21,9 @@ CREATE TABLE songs (
     channels INTEGER NOT NULL,
     duration REAL NOT NULL,
     created_at REAL NOT NULL,
-    last_opened_at REAL
+    last_opened_at REAL,
+    has_video INTEGER NOT NULL DEFAULT 0,
+    source_url TEXT
 );
 -- One row per inference that finished. Rows are never updated.
 CREATE TABLE runs (
@@ -55,6 +57,14 @@ CREATE TABLE jobs (
 );
 """
 
+# How to bring an older library up to date: version found -> statements.
+MIGRATIONS = {
+    1: [
+        "ALTER TABLE songs ADD COLUMN has_video INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE songs ADD COLUMN source_url TEXT",
+    ],
+}
+
 
 class Database:
     def __init__(self, path: Path):
@@ -64,8 +74,14 @@ class Database:
             if version == 0:
                 db.executescript(SCHEMA)
                 db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-            elif version != SCHEMA_VERSION:
+            elif version > SCHEMA_VERSION:
                 raise RuntimeError(f"Unsupported database version {version} in {path}")
+            elif version < SCHEMA_VERSION:
+                db.execute("BEGIN")  # all or nothing: sqlite3 does not open one for ALTER
+                for step in range(version, SCHEMA_VERSION):
+                    for statement in MIGRATIONS[step]:
+                        db.execute(statement)
+                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:

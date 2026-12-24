@@ -3,7 +3,8 @@
 Practice guitar with your own recordings. Import a song, slow it down without changing its
 pitch, loop the hard parts, and follow beats, bars and chords detected by AI on your Mac.
 
-Everything runs locally. Recordings are never uploaded.
+Everything runs locally. Recordings are never uploaded. The internet is used only to download
+models once, and when you paste a YouTube link.
 
 ## Start
 
@@ -19,23 +20,28 @@ brew install uv node ffmpeg
 
 The first start installs project-local dependencies (PyTorch is the largest). The app then
 opens at http://127.0.0.1:8321. Stop it with Ctrl+C. The first analysis downloads 45 MB of
-models; after that, everything works offline.
+models; after that, everything except YouTube links works offline.
 
 ## Use
 
-- Import with the button, or drop MP3, WAV, FLAC or M4A files on the window.
+- Import with the button, or drop MP3, WAV, FLAC, M4A or MP4 files on the window.
+- Or paste a YouTube link. The video is downloaded once (up to 720p, 30 minutes) and then works
+  offline. Only import videos you have the right to use: downloading is generally against
+  YouTube's terms, and copyright still applies.
+- A video plays in time with the sound, chords and bars, also when slowed down or looped.
+  Click it to play or pause; **V** makes it larger.
 - Press **Analyze recording** to find beats, bars and chords.
 - Drag across the waveform or across bars to loop them. Drag the ruler to scrub.
 - Settings lists all keyboard shortcuts.
 
-Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. **Raw**
-shows exactly what the model heard; **Light** and **Standard** merge very short chords.
+Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. The
+**Simple** and **Beginner** levels show fewer, easier chords.
 
 ## Where things are
 
 | Path | Contents |
 |---|---|
-| `data/library` | Imported recordings: original, decoded audio and waveform |
+| `data/library` | Imported recordings: original, decoded audio, waveform and silent video |
 | `data/analysis` | Raw model predictions |
 | `data/guitar_ai.db` | Library and analysis metadata |
 | `weights/` | Model weights |
@@ -43,6 +49,14 @@ shows exactly what the model heard; **Light** and **Standard** merge very short 
 None of this enters Git. Documentation: [architecture](docs/architecture.md),
 [decisions](docs/decisions.md), [models](docs/model_registry.md),
 [measurements](docs/benchmarks.md), [roadmap](ROADMAP.md).
+
+## If YouTube links stop working
+
+YouTube changes often. Update the downloader, then restart GuitarAI:
+
+```bash
+uv lock --project backend --upgrade-package yt-dlp
+```
 
 ## Licences
 

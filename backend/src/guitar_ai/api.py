@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+import logging
 import shutil
+import threading
 from pathlib import Path
 from typing import Annotated
 
@@ -13,6 +17,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from . import __version__
 from .analysis.jobs import JobManager
 from .analysis.store import AnalysisStore
+from .audio import AudioError
 from .config import Settings
 from .library import Library
 from .models.registry import MODELS
@@ -28,7 +33,11 @@ from .schemas import (
     ModelInfo,
     Song,
     SongUpdate,
+    YouTubeImport,
 )
+from .youtube import ImportCancelled, watch_url
+
+log = logging.getLogger("guitar_ai.api")
 
 
 class Services:
@@ -77,6 +86,50 @@ def import_song(s: S, file: UploadFile) -> ImportResult:
     return ImportResult(song=song, already_in_library=known)
 
 
+@router.post("/songs/youtube")
+async def import_youtube(s: S, body: YouTubeImport) -> StreamingResponse:
+    """One JSON object per line: progress, then either a result or an error.
+
+    Closing the request cancels the download.
+    """
+    watch_url(body.url)  # a wrong link is refused before the answer starts
+    loop = asyncio.get_running_loop()
+    lines: asyncio.Queue[dict | None] = asyncio.Queue()
+    stopped = threading.Event()
+
+    def put(line: dict | None) -> None:
+        loop.call_soon_threadsafe(lines.put_nowait, line)
+
+    def progress(stage: str, fraction: float | None) -> None:
+        if stopped.is_set():
+            raise ImportCancelled
+        put({"stage": stage, "progress": fraction})
+
+    def work() -> None:
+        try:
+            song, known = s.library.import_youtube(body.url, progress)
+            put(ImportResult(song=song, already_in_library=known).model_dump())
+        except ImportCancelled:
+            pass
+        except AudioError as error:
+            put({"error": str(error)})
+        except Exception:
+            log.exception("YouTube import failed")
+            put({"error": "Something unexpected went wrong. The terminal shows the details."})
+        finally:
+            put(None)
+
+    async def stream():
+        threading.Thread(target=work, daemon=True).start()
+        try:
+            while (line := await lines.get()) is not None:
+                yield json.dumps(line) + "\n"
+        finally:
+            stopped.set()
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
 @router.post("/songs/{song_id}/open")
 def open_song(s: S, song_id: str) -> Song:
     return s.library.mark_opened(song_id)
@@ -96,13 +149,19 @@ async def delete_song(s: S, song_id: str) -> Response:
 
 def _file(path: Path, media_type: str) -> FileResponse:
     if not path.exists():
-        raise LookupError("The audio for this song is missing from the library")
+        raise LookupError("A file for this song is missing from the library")
     return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
 
 
 @router.get("/songs/{song_id}/audio")
 def song_audio(s: S, song_id: str) -> FileResponse:
     return _file(s.library.audio_path(s.library.get(song_id).id), "audio/flac")
+
+
+@router.get("/songs/{song_id}/video")
+def song_video(s: S, song_id: str) -> FileResponse:
+    """The picture without sound. Browsers ask for parts of it, to seek."""
+    return _file(s.library.video_path(s.library.get(song_id).id), "video/mp4")
 
 
 @router.get("/songs/{song_id}/peaks")

@@ -3,7 +3,8 @@ import { useRef } from 'react';
 import { Button } from '../../lib/ui';
 import { useApp } from '../../services/store';
 
-export const ACCEPTED = '.mp3,.wav,.flac,.m4a,audio/mpeg,audio/wav,audio/flac,audio/mp4,audio/x-m4a';
+export const ACCEPTED =
+  '.mp3,.wav,.flac,.m4a,.mp4,.m4v,.mov,audio/mpeg,audio/wav,audio/flac,audio/mp4,audio/x-m4a,video/mp4,video/quicktime';
 
 export function ImportButton({
   className = '',

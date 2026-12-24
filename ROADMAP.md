@@ -26,6 +26,8 @@
 - [x] Steady beats: stray beats removed and bars kept logical, reversible (Steady, As detected)
 - [x] Tempo map: an even click per section, with "As played" as an option
 - [x] Quarter rests in the chord grid where the whole recording falls silent
+- [x] MP4 import, with the picture in time with sound, chords and bars
+- [x] YouTube links, downloaded once and then available offline
 
 ## Waiting for a real recording
 - [ ] Judge beats and chords by ear on authorized music (put files in `data/inbox/`)

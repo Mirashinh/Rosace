@@ -20,6 +20,8 @@
 1. **Import.** The file is hashed (the same recording is never stored twice), checked with
    ffprobe, and decoded once to FLAC. Waveform peaks are computed. The work happens in a
    hidden folder that is renamed at the end, so a failure leaves nothing behind.
+   A video also gets `video.mp4`: the picture alone, on the same time line as the FLAC.
+   A YouTube link is downloaded first (`youtube.py`), then treated like any other file.
 2. **Playback.** The browser decodes that FLAC and gives the samples to one AudioWorklet that
    stretches time without changing pitch.
 3. **Analysis.** Each model gets a job. The queue looks for a cached run first. Otherwise a
@@ -36,6 +38,10 @@ One animation loop reads it once per frame and updates everything that moves.
 
 The stretch algorithm works on 120 ms blocks, so changes are scheduled slightly ahead and
 the display waits for the moment they become audible.
+
+A video follows the same clock. It is silent, and `lib/video.ts` compares it with the audio
+position on every frame: it speeds up or slows down slightly to close a small gap and jumps
+over a large one. The sound never waits for the picture.
 
 ## Raw versus interpreted
 

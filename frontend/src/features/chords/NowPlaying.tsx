@@ -5,8 +5,14 @@ import type { ChordEvent } from '../../types/music';
 import { ChordDiagram } from './ChordDiagram';
 import { ChordName } from './ChordName';
 
+interface Props {
+  chords: ChordEvent[];
+  /** One above the other next to a video, if the window is wide enough. */
+  besideVideo: boolean;
+}
+
 /** The chord to play now, and the one to get ready for. */
-export function NowPlaying({ chords }: { chords: ChordEvent[] }) {
+export function NowPlaying({ chords, besideVideo }: Props) {
   const index = useActiveIndex(chords);
   const now = chords[index];
   const next = useMemo(
@@ -14,13 +20,13 @@ export function NowPlaying({ chords }: { chords: ChordEvent[] }) {
     [chords, index, now],
   );
   return (
-    <div className="flex h-[112px] shrink-0 items-stretch border-b border-line">
-      <Slot label="Now" chord={now} diagram={92} className="w-[330px]" name="text-[50px]" />
+    <div className={`flex h-[112px] shrink-0 items-stretch ${besideVideo ? '@min-[640px]:h-auto @min-[640px]:w-[300px] @min-[640px]:flex-col' : ''}`}>
+      <Slot label="Now" chord={now} diagram={92} className={besideVideo ? 'min-h-[112px] min-w-0 flex-1' : 'w-[330px]'} name="text-[50px]" />
       <Slot
         label="Next"
         chord={next}
         diagram={72}
-        className="w-[270px] border-l border-line text-muted"
+        className={`border-line text-muted ${besideVideo ? 'min-h-[92px] min-w-0 flex-1 border-l @min-[640px]:border-t @min-[640px]:border-l-0' : 'w-[270px] border-l'}`}
         name="text-[30px]"
       />
     </div>

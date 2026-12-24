@@ -1,11 +1,12 @@
-import { Settings, Trash2 } from 'lucide-react';
+import { Settings, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { formatTime } from '../../lib/time';
-import { IconButton, SectionTitle } from '../../lib/ui';
+import { IconButton, Meter, SectionTitle } from '../../lib/ui';
 import { isBusy, useApp } from '../../services/store';
 import type { Song } from '../../types/music';
 import { ConfirmDelete } from './ConfirmDelete';
 import { ImportButton } from './ImportButton';
+import { LinkImport } from './LinkImport';
 
 const recent = (song: Song) => song.last_opened_at ?? song.created_at;
 
@@ -24,6 +25,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
       </div>
       <div className="px-3 pb-4">
         <ImportButton tone="quiet" className="w-full" />
+        <LinkImport className="mt-2" />
       </div>
       <div className="flex items-baseline justify-between px-4 pb-1.5">
         <SectionTitle>Library</SectionTitle>
@@ -31,9 +33,22 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {importing && (
-          <li className="px-2 py-2 text-muted">
-            <span className="block truncate">{importing}</span>
-            <span className="text-[12px] text-faint">Decoding</span>
+          <li className="relative py-2 pr-9 pl-2.5 text-muted" aria-live="polite">
+            <span className="block truncate">{importing.name}</span>
+            <span className="block truncate pb-1.5 text-[12px] text-faint">
+              {importing.stage}
+              {importing.progress !== null && ` ${Math.round(importing.progress * 100)}%`}
+            </span>
+            <Meter value={importing.progress} />
+            {importing.cancel && (
+              <IconButton
+                label="Cancel import"
+                onClick={importing.cancel}
+                className="absolute top-2 right-1"
+              >
+                <X size={14} />
+              </IconButton>
+            )}
           </li>
         )}
         {sorted.map((song) => (

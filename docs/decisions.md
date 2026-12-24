@@ -93,3 +93,20 @@ Neither model reports silence: Beat This! finds beats and ChordMini keeps naming
 `rests.ts` compares the loudness of each beat, from the waveform peaks, with the beats around it and
 shows a quarter rest from 14 dB below, once per silence and bar. That limit is a choice. It hears the whole mix, so a guitar
 resting while others play needs the separated stems of Milestone 3.
+
+### 18. A video follows the audio, never the reverse
+A `<video>` element cannot share the audio engine's clock, so the two would drift. The picture is
+muted and corrected on every frame, by at most 15% of its speed, or with a jump beyond 0.25 s.
+Ears notice a stretched or skipped sound; eyes do not notice a slightly faster picture.
+
+Sound in a video may start after the picture. The FLAC keeps that silence, so one second number
+means the same moment in both. H.264 is copied untouched; anything else is converted once.
+
+### 19. YouTube videos are downloaded with yt-dlp
+Requested by the project owner. The official embedded player gives no access to the sound, so
+chords could not be analyzed, and it needs a connection every time. The price: downloading is
+generally against YouTube's terms, and it breaks when YouTube changes. The interface says to import
+only videos you have the right to use. Nothing is downloaded unless a link is submitted.
+
+Only the 11-character video id is taken from the link, and the address is rebuilt from it, so
+playlists, other websites and local files are never opened. `GUITAR_AI_OFFLINE=1` refuses links.

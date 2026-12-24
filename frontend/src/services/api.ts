@@ -8,11 +8,12 @@ import type {
   Song,
 } from '../types/music';
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function call(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, init);
-  } catch {
+  } catch (error) {
+    if (init?.signal?.aborted) throw error;
     throw new Error('GuitarAI is not running. Start it again with ./run.sh');
   }
   if (!response.ok) {
@@ -20,8 +21,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = typeof body?.detail === 'string' ? body.detail : null;
     throw new Error(detail ?? `The request failed (${response.status})`);
   }
+  return response;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await call(path, init);
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
+
+interface ImportResult {
+  song: Song;
+  already_in_library: boolean;
+}
+
+type ImportLine = ImportResult | { stage: string; progress: number | null } | { error: string };
 
 const send = (method: string, body?: unknown): RequestInit => ({
   method,
@@ -39,11 +52,34 @@ export const api = {
   import: (file: File) => {
     const form = new FormData();
     form.append('file', file);
-    return request<{ song: Song; already_in_library: boolean }>('/songs', {
+    return request<ImportResult>('/songs', {
       method: 'POST',
       body: form,
     });
   },
+  /** The server answers line by line while it works. Aborting stops the download. */
+  importLink: async (
+    url: string,
+    onProgress: (stage: string, progress: number | null) => void,
+    signal: AbortSignal,
+  ): Promise<ImportResult> => {
+    const response = await call('/songs/youtube', { ...send('POST', { url }), signal });
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error('The import stopped unexpectedly. Try again.');
+      text += value;
+      const lines = text.split('\n');
+      text = lines.pop()!; // the last line may not be complete yet
+      for (const line of lines.map((l) => JSON.parse(l) as ImportLine)) {
+        if ('error' in line) throw new Error(line.error);
+        if ('song' in line) return line;
+        onProgress(line.stage, line.progress);
+      }
+    }
+  },
+  videoUrl: (id: string) => `/api/songs/${id}/video`,
   audioUrl: (id: string) => `/api/songs/${id}/audio`,
   peaks: async (id: string) => {
     const response = await fetch(`/api/songs/${id}/peaks`);

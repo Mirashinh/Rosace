@@ -1,5 +1,6 @@
 import { useApp } from '../../services/store';
 import { ImportButton } from './ImportButton';
+import { LinkImport } from './LinkImport';
 
 /** Six strings that open up when a file hovers over the window. */
 export function ImportScreen({ dragging }: { dragging: boolean }) {
@@ -34,16 +35,19 @@ export function ImportScreen({ dragging }: { dragging: boolean }) {
           {dragging
             ? 'Let go to import'
             : importing
-              ? 'Decoding your recording'
+              ? 'Importing'
               : hasSongs
                 ? 'Choose a song, or drop in a new one'
                 : 'Drop in a song to practice'}
         </h2>
         <p className="mx-auto max-w-[350px] pt-2.5 pb-5 leading-relaxed text-muted">
-          {importing ??
-            'Slow it down without changing pitch, loop the hard parts, and follow the chords. MP3, WAV, FLAC or M4A. Nothing leaves this Mac.'}
+          {importing
+            ? `${importing.name}: ${importing.stage.toLowerCase()}`
+            : 'Slow it down without changing pitch, loop the hard parts, and follow the chords. MP3, WAV, FLAC, M4A or MP4. Your recordings never leave this Mac.'}
         </p>
         <ImportButton />
+        <LinkImport className="mx-auto mt-3 w-[300px]" />
+        <p className="pt-2 text-[12px] text-faint">Only import videos you have the right to use.</p>
       </div>
     </main>
   );

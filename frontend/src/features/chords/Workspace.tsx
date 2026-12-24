@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { Button, Meter } from '../../lib/ui';
 import { isBusy, useApp } from '../../services/store';
 import type { BeatEvent, ChordEvent, Measure, ChordLevel } from '../../types/music';
+import { VideoView } from '../video/VideoView';
 import { ChordGrid } from './ChordGrid';
 import { NowPlaying } from './NowPlaying';
 
@@ -24,10 +25,31 @@ export function Workspace() {
   const chords = useApp((s) => s.chords);
   const chordItems = chords?.chords ?? NO_CHORDS;
   const loose = useMemo(() => asMeasures(chordItems), [chordItems]);
-  if (!beats && !chords) return <AnalyzePrompt />;
+  const song = useApp((s) => s.song);
+  const watching = useApp((s) => s.videoSize !== 'hidden' && s.song?.has_video === true);
+  const top = (watching || chords) && (
+    <div className="@container shrink-0 border-b border-line">
+      <div className="flex flex-col @min-[640px]:flex-row">
+        {watching && song && (
+          <div className="min-w-0 flex-1">
+            <VideoView key={song.id} song={song} />
+          </div>
+        )}
+        {chords && <NowPlaying chords={chords.chords} besideVideo={watching} />}
+      </div>
+    </div>
+  );
+  if (!beats && !chords) {
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {top}
+        <AnalyzePrompt />
+      </div>
+    );
+  }
   return (
     <section aria-label="Chords" className="@container flex min-h-0 min-w-0 flex-1 flex-col">
-      {chords && <NowPlaying chords={chords.chords} />}
+      {top}
       <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-3 text-[12px] text-muted">
         <Summary />
         {chords && <LevelControl />}

@@ -26,7 +26,18 @@ interface Preferences {
   steadyBeats: boolean;
   chordLevel: ChordLevel;
   panelOpen: boolean;
+  videoSize: VideoSize;
   lastSongId: string | null;
+}
+
+export type VideoSize = 'small' | 'large' | 'hidden';
+
+export interface Importing {
+  name: string;
+  stage: string;
+  progress: number | null;
+  /** Only downloads can be stopped. */
+  cancel?: () => void;
 }
 
 const PREFERENCES_KEY = 'guitar-ai';
@@ -40,6 +51,7 @@ function readPreferences(): Preferences {
     steadyBeats: true,
     chordLevel: 'standard',
     panelOpen: true,
+    videoSize: 'small',
     lastSongId: null,
   };
   try {
@@ -59,7 +71,7 @@ interface AppState extends Preferences {
   ready: boolean;
   songs: Song[];
   health: Health | null;
-  importing: string | null;
+  importing: Importing | null;
   notices: Notice[];
 
   song: Song | null;
@@ -78,6 +90,8 @@ interface AppState extends Preferences {
   notify(text: string, tone?: Notice['tone']): void;
   dismiss(id: number): void;
   importFiles(files: File[]): Promise<void>;
+  /** Import a YouTube video. Tells whether it worked. */
+  importLink(link: string): Promise<boolean>;
   openSong(id: string): Promise<void>;
   updateSong(id: string, change: { title?: string; artist?: string | null }): Promise<void>;
   deleteSong(id: string): Promise<void>;
@@ -104,6 +118,7 @@ interface AppState extends Preferences {
   setChordLevel(level: ChordLevel): Promise<void>;
   setSteadyBeats(steady: boolean): Promise<void>;
   togglePanel(): void;
+  setVideoSize(size: VideoSize): void;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -206,6 +221,7 @@ export const useApp = create<AppState>()((set, get) => {
           steadyBeats,
           chordLevel,
           panelOpen,
+          videoSize,
           lastSongId,
         } = state;
         const saved = JSON.stringify({
@@ -216,6 +232,7 @@ export const useApp = create<AppState>()((set, get) => {
           steadyBeats,
           chordLevel,
           panelOpen,
+          videoSize,
           lastSongId,
         });
         if (localStorage.getItem(PREFERENCES_KEY) !== saved) {
@@ -258,7 +275,7 @@ export const useApp = create<AppState>()((set, get) => {
       if (get().importing || files.length === 0) return;
       let opened: string | null = null;
       for (const file of files) {
-        set({ importing: file.name });
+        set({ importing: { name: file.name, stage: 'Preparing', progress: null } });
         try {
           const { song, already_in_library } = await api.import(file);
           opened ??= song.id;
@@ -270,6 +287,28 @@ export const useApp = create<AppState>()((set, get) => {
       }
       set({ importing: null });
       if (opened) await get().openSong(opened);
+    },
+
+    async importLink(link) {
+      if (get().importing) return false;
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      const show = (stage: string, progress: number | null) =>
+        set({ importing: { name: 'YouTube video', stage, progress, cancel } });
+      show('Contacting YouTube', null);
+      try {
+        const { song, already_in_library } = await api.importLink(link, show, controller.signal);
+        if (already_in_library) get().notify(`“${song.title}” is already in your library`);
+        else set({ songs: [song, ...get().songs] });
+        set({ importing: null });
+        await get().openSong(song.id);
+        return true;
+      } catch (error) {
+        if (!controller.signal.aborted) get().notify(message(error), 'error');
+        return false;
+      } finally {
+        set({ importing: null });
+      }
     },
 
     async openSong(id) {
@@ -438,6 +477,7 @@ export const useApp = create<AppState>()((set, get) => {
       }
     },
     togglePanel: () => set({ panelOpen: !get().panelOpen }),
+    setVideoSize: (videoSize) => set({ videoSize }),
   };
 });
 

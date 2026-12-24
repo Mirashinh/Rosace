@@ -31,6 +31,8 @@ class Song(BaseModel):
     duration: float
     created_at: float
     last_opened_at: float | None = None
+    has_video: bool = False
+    source_url: str | None = None  # where it was imported from, if not a file
     analyzed: list[AnalysisKind] = Field(default_factory=list)
 
 
@@ -42,6 +44,10 @@ class SongUpdate(BaseModel):
 class ImportResult(BaseModel):
     song: Song
     already_in_library: bool
+
+
+class YouTubeImport(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
 
 
 class ModelRun(BaseModel):

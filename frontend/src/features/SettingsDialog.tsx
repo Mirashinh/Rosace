@@ -11,6 +11,7 @@ const SHORTCUTS: [string, string][] = [
   ['[ ]', 'Set loop start or end here'],
   ['M', 'Mute the recording'],
   ['K', 'Metronome on or off'],
+  ['V', 'Larger or smaller video'],
   ['Drag', 'On the waveform or across bars: loop that part'],
   ['⌥ drag', 'Loop without snapping to beats'],
   ['⌘ scroll', 'Zoom the timeline'],

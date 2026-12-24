@@ -1,4 +1,4 @@
-"""Decoding with ffmpeg, and waveform peaks for drawing."""
+"""Decoding with ffmpeg, preparing video, and waveform peaks for drawing."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ class AudioInfo:
     channels: int
     title: str | None
     artist: str | None
+    video: dict | None  # ffprobe's description of the picture, if there is one
 
 
 # Demuxers we accept. Naming them also stops ffmpeg from treating a playlist
@@ -51,37 +52,57 @@ def probe(path: Path) -> AudioInfo:
     try:
         output = _run(
             ["ffprobe", "-v", "error", *_INPUT_FLAGS, "-print_format", "json"]
-            + ["-show_format", "-show_streams", "-select_streams", "a:0", str(path)],
+            + ["-show_format", "-show_streams", str(path)],
             timeout=60,
         )
     except subprocess.CalledProcessError:
-        raise AudioError("This file is not a readable MP3, WAV, FLAC or M4A recording.") from None
+        raise AudioError(
+            "This file is not a readable MP3, WAV, FLAC, M4A or MP4 recording."
+        ) from None
     data = json.loads(output)
-    if not data.get("streams"):
+    streams = data.get("streams", [])
+    stream = next((s for s in streams if s["codec_type"] == "audio"), None)
+    if not stream:
         raise AudioError("This file contains no audio.")
-    stream = data["streams"][0]
+    # Cover art is stored as a one-image video. It is not something to watch.
+    video = next(
+        (
+            s
+            for s in streams
+            if s["codec_type"] == "video" and not s.get("disposition", {}).get("attached_pic")
+        ),
+        None,
+    )
+    kind = FORMATS.get(data["format"]["format_name"].split(",")[0], "Audio")
     tags = {k.lower(): v.strip() for k, v in data["format"].get("tags", {}).items()}
     return AudioInfo(
-        format=FORMATS.get(data["format"]["format_name"].split(",")[0], "Audio"),
+        format="MP4" if video and kind == "M4A" else kind,
         sample_rate=int(stream["sample_rate"]),
         channels=int(stream["channels"]),
         title=tags.get("title") or None,
         artist=tags.get("artist") or None,
+        video=video if kind == "M4A" else None,
     )
 
 
-def decode(source: Path, target: Path) -> float:
+def decode(source: Path, target: Path, *, align: bool = False) -> float:
     """Decode once to the canonical FLAC used by both the player and the models.
 
     MP3 decoders disagree about start padding by tens of milliseconds. Sharing a
     single decoded file is what keeps beats aligned with what you hear.
+
+    In a video the sound may start after the picture. ``align`` keeps that silence,
+    so second 0 of the audio is second 0 of the video.
     Returns the duration in seconds.
     """
+    filters = "aformat=channel_layouts=mono|stereo"
+    if align:
+        filters = f"aresample=async=1:first_pts=0,{filters}"
     try:
         _run(
             ["ffmpeg", "-v", "error", "-y", *_INPUT_FLAGS, "-i", str(source)]
             + ["-map", "0:a:0", "-vn", "-map_metadata", "-1"]
-            + ["-af", "aformat=channel_layouts=mono|stereo"]
+            + ["-af", filters]
             + ["-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"]
             + ["-t", str(MAX_DURATION + 1), str(target)],
             timeout=600,
@@ -94,6 +115,27 @@ def decode(source: Path, target: Path) -> float:
     if info.duration > MAX_DURATION:
         raise AudioError(f"Recordings longer than {MAX_DURATION // 60} minutes are not supported.")
     return info.duration
+
+
+def extract_video(source: Path, target: Path, video: dict) -> None:
+    """The picture alone, as H.264, which every browser plays.
+
+    The sound is dropped on purpose: what you hear always comes from the audio engine.
+    """
+    if video["codec_name"] == "h264" and video.get("pix_fmt") in ("yuv420p", "yuvj420p"):
+        codec = ["-c:v", "copy"]  # fast, and nothing is lost
+    else:
+        codec = ["-vf", "scale=-2:'min(720,ih)'", "-pix_fmt", "yuv420p"]
+        codec += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-g", "60"]
+    try:
+        _run(
+            ["ffmpeg", "-v", "error", "-y", *_INPUT_FLAGS, "-i", str(source)]
+            + ["-map", f"0:{video['index']}", "-an", "-map_metadata", "-1", *codec]
+            + ["-t", str(MAX_DURATION + 1), "-movflags", "+faststart", str(target)],
+            timeout=1800,
+        )
+    except subprocess.CalledProcessError:
+        raise AudioError("The picture in this video is damaged and could not be read.") from None
 
 
 def compute_peaks(path: Path) -> np.ndarray:
