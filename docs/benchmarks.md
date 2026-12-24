@@ -196,3 +196,37 @@ The model needs 139 s for a 204 s song on MPS, against about 10 s for Demucs.
 them another instrument is louder than the guitar, mostly after 1:00 when more instruments join, so
 they were probably not guitar. At the other 184 the guitar is the loudest: some of those may be
 real notes that are now missing.
+
+## MuScriptor Medium against Guitab
+
+A trial, not part of the app. MuScriptor 0.4.0, weights `ac80adbd…` (CC BY-NC 4.0, licence accepted by
+the project owner), MPS, about 6 times faster than real time. It gives pitch and time, no strings or frets.
+
+Known guitar, 8 dB below the band. "Found" counts notes that both models hear in the clean guitar,
+"wrong" those that neither hears there. The separated guitar comes from BS-RoFormer SW unless noted.
+
+| | Notes | Found | Not wrong | F1 |
+|---|---|---|---|---|
+| Demucs, Guitab | 542 | 77% | 79% | 0.78 |
+| Guitab | 569 | 87% | 90% | 0.88 |
+| MuScriptor | 526 | 88% | 94% | 0.91 |
+| Guitab or MuScriptor | 700 | 94% | 87% | 0.91 |
+| Guitab and MuScriptor agree | 395 | 82% | 99% | 0.90 |
+| MuScriptor on the full mix | 1243 | 46% | 22% | 0.30 |
+
+The last row is unfair to MuScriptor: the mix is two unrelated songs, not music as it was trained on.
+
+"Risk It All", a real song. A sixteenth lasts 175 ms, so random notes would be within 35 ms 40% of the time.
+
+| | Notes | Clear in the guitar | Within 35 ms of a sixteenth |
+|---|---|---|---|
+| Demucs, Guitab | 1019 | 80% | 84% |
+| Guitab | 643 | 97% | 81% |
+| MuScriptor | 610 | 98% | 89% |
+| Guitab or MuScriptor | 681 | 97% | 86% |
+| Guitab and MuScriptor agree | 527 | 99% | 92% |
+| MuScriptor on the full song | 968 | 85% | 91% |
+
+In the full song MuScriptor also reports 203 trumpet and 99 string notes: instruments the first
+version partly wrote down as guitar. Of 182 notes that the new separator might have lost, it hears
+13 in the separated guitar and 25 in the full song.
