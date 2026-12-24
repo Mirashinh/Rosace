@@ -1,0 +1,65 @@
+# Architecture
+
+```
+ Browser (React)                          Python (FastAPI, one process)
+ ┌───────────────────────────┐            ┌──────────────────────────────────┐
+ │ features/  what you see   │   /api     │ api.py       thin routes         │
+ │ services/store.ts  state  │ ─────────► │ library.py   import, songs       │
+ │ audio/engine.ts interface │ ◄───────── │ analysis/jobs.py    queue        │
+ │   └ stretchEngine.ts      │ SSE events │ analysis/store.py   cache        │
+ └───────────────────────────┘            └───────┬──────────────────────────┘
+                                                  │ starts, one at a time
+                                          ┌───────▼──────────────────────────┐
+                                          │ analysis/worker.py  subprocess   │
+                                          │   └ models/<adapter>.py          │
+                                          └──────────────────────────────────┘
+```
+
+## What happens to a song
+
+1. **Import.** The file is hashed (the same recording is never stored twice), checked with
+   ffprobe, and decoded once to FLAC. Waveform peaks are computed. The work happens in a
+   hidden folder that is renamed at the end, so a failure leaves nothing behind.
+2. **Playback.** The browser decodes that FLAC and gives the samples to one AudioWorklet that
+   stretches time without changing pitch.
+3. **Analysis.** Each model gets a job. The queue looks for a cached run first. Otherwise a
+   worker process reads the same FLAC, reports progress and saves its raw output.
+4. **Interpretation.** When the UI asks for beats or chords, pure functions turn raw output
+   into measures, tempo and chord events. This takes milliseconds and never runs a model.
+
+## Staying in sync
+
+`PlaybackClock` keeps a short list of segments: "from context time *t*, play from position
+*p* at rate *r*, with this loop". The same segments are sent to the audio thread. Position is
+then arithmetic on the audio hardware's clock, not a stream of "where are you?" messages.
+One animation loop reads it once per frame and updates everything that moves.
+
+The stretch algorithm works on 120 ms blocks, so changes are scheduled slightly ahead and
+the display waits for the moment they become audible.
+
+## Raw versus interpreted
+
+| Stored, never changed | Computed on request |
+|---|---|
+| beat and downbeat times, frame logits | measures, meter, tempo |
+| 170 chord scores per 93 ms frame | chords at each smoothing level |
+
+The chord *grid* also places each chord on its nearest beat, as written charts do. The
+timeline and the active chord keep the detected times.
+
+## Extending
+
+- **New model:** one adapter and one `ModelSpec`. See "Adding a model" in `CLAUDE.md`.
+- **New audio engine:** implement `AudioEngine`, change one line in `services/store.ts`.
+- **Stems:** `engine.load()` already accepts several sources, plays them on one clock and
+  gives each its own gain.
+- **Tablature:** a second view beside `ChordGrid` in `Workspace.tsx`.
+
+## Study in this order
+
+1. `frontend/src/audio/clock.ts`: small, and the heart of synchronization
+2. `backend/src/guitar_ai/models/base.py`: the adapter contract
+3. `backend/src/guitar_ai/models/chordmini/__init__.py`: a full inference pipeline
+4. `backend/src/guitar_ai/analysis/chords.py`: post-processing as a pure function
+5. `backend/src/guitar_ai/analysis/store.py`: content-addressed caching
+6. `backend/src/guitar_ai/analysis/jobs.py` and `worker.py`: process isolation

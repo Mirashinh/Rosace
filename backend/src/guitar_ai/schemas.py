@@ -80,7 +80,7 @@ class TempoPoint(BaseModel):
 
 
 class TempoMap(BaseModel):
-    bpm: float | None  # median over the song
+    bpm: float | None  # typical over the song
     points: list[TempoPoint]
     varies: bool
 

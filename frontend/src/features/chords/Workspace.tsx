@@ -1,7 +1,8 @@
 import { AudioLines, LoaderCircle } from 'lucide-react';
+import { useMemo } from 'react';
 import { Button, Meter } from '../../lib/ui';
 import { isBusy, useApp } from '../../services/store';
-import type { ChordEvent, Measure, Smoothing } from '../../types/music';
+import type { BeatEvent, ChordEvent, Measure, Smoothing } from '../../types/music';
 import { ChordGrid } from './ChordGrid';
 import { NowPlaying } from './NowPlaying';
 
@@ -11,6 +12,9 @@ const LEVELS: { id: Smoothing; label: string; hint: string }[] = [
   { id: 'standard', label: 'Standard', hint: 'Merge chords shorter than half a second' },
 ];
 
+const NO_CHORDS: ChordEvent[] = [];
+const NO_BEATS: BeatEvent[] = [];
+
 /**
  * The main practice area. Tablature joins it in Milestone 4 as a second view
  * next to the chord grid (Chords, Tabs, Both), which stays as it is.
@@ -18,7 +22,8 @@ const LEVELS: { id: Smoothing; label: string; hint: string }[] = [
 export function Workspace() {
   const beats = useApp((s) => s.beats);
   const chords = useApp((s) => s.chords);
-  const chordItems = chords?.chords ?? [];
+  const chordItems = chords?.chords ?? NO_CHORDS;
+  const loose = useMemo(() => asMeasures(chordItems), [chordItems]);
   if (!beats && !chords) return <AnalyzePrompt />;
   return (
     <section aria-label="Chords" className="@container flex min-h-0 min-w-0 flex-1 flex-col">
@@ -28,9 +33,9 @@ export function Workspace() {
         {chords && <SmoothingControl />}
       </div>
       {beats && beats.measures.length > 0 ? (
-        <ChordGrid measures={beats.measures} chords={chordItems} />
+        <ChordGrid measures={beats.measures} chords={chordItems} beats={beats.beats} />
       ) : (
-        <ChordGrid measures={asMeasures(chordItems)} chords={chordItems} />
+        <ChordGrid measures={loose} chords={chordItems} beats={NO_BEATS} />
       )}
     </section>
   );
@@ -53,7 +58,11 @@ function Summary() {
   } else {
     parts.push('Find beats to arrange chords in bars');
   }
-  if (chords) parts.push(`${chords.chords.length} chords`);
+  if (chords) {
+    const { length } = chords.chords;
+    const merged = chords.raw_count - length;
+    parts.push(`${length} chords${merged > 0 ? ` (${chords.raw_count} raw)` : ''}`);
+  }
   return <p className="truncate">{parts.join(', ')}</p>;
 }
 

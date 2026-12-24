@@ -103,13 +103,13 @@ function drawLoop(ctx: CanvasRenderingContext2D, scene: Scene, x: X, bottom: num
   ctx.fillRect(a, 0, b - a, 2);
   ctx.fillRect(a - 1, 0, 2, bottom);
   ctx.fillRect(b - 1, 0, 2, bottom);
-  for (const [edge, side] of [[a, 1], [b, -1]] as const) {
+  for (const edge of [a, b]) {
     // Grab handles at mid-height of the waveform
     ctx.beginPath();
     ctx.roundRect(edge - 3, bottom - WAVE / 2 - 11, 6, 22, 2);
     ctx.fill();
     ctx.fillStyle = c.night;
-    ctx.fillRect(edge - 0.5 + side * 0, bottom - WAVE / 2 - 5, 1, 10);
+    ctx.fillRect(edge - 0.5, bottom - WAVE / 2 - 5, 1, 10);
     ctx.fillStyle = color;
   }
 }
@@ -213,8 +213,8 @@ function drawChords(
     const name = chordName(chord).full;
     ctx.font = `600 12px ${SANS}`;
     // Keep the name of a long chord visible while its start is off screen.
-    const textLeft = Math.max(left, 0) + 7;
-    if (textLeft + ctx.measureText(name).width + 5 <= Math.min(right, width + 40)) {
+    const textLeft = Math.max(left, 0) + 5;
+    if (textLeft + ctx.measureText(name).width + 3 <= Math.min(right, width + 40)) {
       ctx.fillStyle = isActive ? c.night : silent ? c.faint : c.ink;
       ctx.fillText(name, textLeft, RULER + CHORDS / 2);
     }

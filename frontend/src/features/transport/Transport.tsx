@@ -29,7 +29,7 @@ export function Transport() {
   const lastVolume = useRef(volume || 0.8);
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-line px-4">
+    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-line px-4 max-[1120px]:gap-2 max-[1120px]:px-2">
       <Title />
       <div className="flex items-center gap-1">
         <IconButton
@@ -66,7 +66,7 @@ export function Transport() {
 
       <Position />
 
-      <div className="ml-auto flex items-center gap-4">
+      <div className="ml-auto flex items-center gap-4 max-[1120px]:gap-2">
         <div className="flex items-center gap-0.5" role="group" aria-label="Playback speed">
           <IconButton
             label="Slower"
@@ -118,7 +118,7 @@ export function Transport() {
           >
             {volume ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </IconButton>
-          <Fader aria-label="Volume" value={volume} onChange={app.setVolume} className="w-20" />
+          <Fader aria-label="Volume" value={volume} onChange={app.setVolume} className="w-20 max-[1120px]:hidden" />
         </div>
         <IconButton
           label={panelOpen ? 'Hide panel' : 'Show panel'}
@@ -213,8 +213,8 @@ function Tempo() {
       className="text-right leading-tight whitespace-nowrap"
       title={
         beats.tempo.varies
-          ? 'Median tempo at the current speed. The tempo of this recording varies.'
-          : 'Median tempo at the current speed'
+          ? 'Typical tempo at the current speed. The tempo of this recording varies.'
+          : 'Typical tempo at the current speed'
       }
     >
       <span className="tabular text-[14px] font-medium">

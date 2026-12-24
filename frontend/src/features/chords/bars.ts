@@ -1,4 +1,5 @@
-import type { ChordEvent, Measure } from '../../types/music';
+import { snapToBeat } from '../../lib/time';
+import type { BeatEvent, ChordEvent, Measure } from '../../types/music';
 
 export interface BarChord {
   chord: ChordEvent;
@@ -12,28 +13,30 @@ export interface Bar extends Measure {
   chords: BarChord[];
 }
 
-/** Changes this close to a bar line belong to the bar they lead into. */
-const TOLERANCE = 0.12;
+const EPSILON = 0.001;
 
 /**
- * Lay chords out in bars. Models place changes a few hundredths of a second
- * around the bar line, so a strict cut would draw slivers in the wrong bar.
+ * Lay chords out in bars for reading.
+ *
+ * Models place a change a little before or after the beat it belongs to, so
+ * the chart shows each chord on its nearest beat, as a musician would write it.
+ * Only this layout is rounded: the timeline, the active chord and the stored
+ * analysis keep the detected times.
  */
-export function layOutBars(measures: Measure[], chords: ChordEvent[]): Bar[] {
-  let first = 0;
+export function layOutBars(measures: Measure[], chords: ChordEvent[], beats: BeatEvent[]): Bar[] {
+  const placed = chords.map((chord) => ({ chord, at: snapToBeat(chord.start, beats) }));
+  let next = 0;
   return measures.map((measure) => {
-    const length = measure.end - measure.start;
-    const slack = Math.min(TOLERANCE, length / 4);
-    while (first < chords.length && chords[first]!.end <= measure.start + slack) first++;
+    while (next < placed.length && placed[next]!.at < measure.start - EPSILON) next++;
+    const held = placed[next - 1];
     const inside: BarChord[] = [];
-    for (let i = first; i < chords.length && chords[i]!.start < measure.end - slack; i++) {
-      const chord = chords[i]!;
-      inside.push({
-        chord,
-        offset: Math.max((chord.start - measure.start) / length, 0),
-        held: chord.start < measure.start - slack,
-      });
+    while (next < placed.length && placed[next]!.at < measure.end - EPSILON) {
+      const { chord, at } = placed[next++]!;
+      const offset = Math.max((at - measure.start) / (measure.end - measure.start), 0);
+      inside.push({ chord, offset, held: false });
     }
+    const startsOpen = inside.length === 0 || inside[0]!.offset > EPSILON;
+    if (held && startsOpen) inside.unshift({ chord: held.chord, offset: 0, held: true });
     return { ...measure, chords: inside };
   });
 }

@@ -65,16 +65,29 @@ def estimate_meter(measures: list[Measure]) -> tuple[int | None, float | None]:
     return count, votes / len(full)
 
 
+def _typical_gap(gaps: np.ndarray) -> float | None:
+    """Average of the gaps close to the median.
+
+    Models report beats on a coarse grid (20 ms for Beat This!), so the median
+    alone is rounded: 96 BPM would read as 97. Averaging recovers the precision,
+    while staying close to the median ignores missed and doubled beats.
+    """
+    gaps = gaps[gaps > MIN_BEAT_GAP]
+    if len(gaps) == 0:
+        return None
+    median = np.median(gaps)
+    return float(gaps[np.abs(gaps - median) <= 0.15 * median].mean())
+
+
 def build_tempo(beats: np.ndarray) -> TempoMap:
     gaps = np.diff(beats)
-    if not (gaps > MIN_BEAT_GAP).any():
+    typical = _typical_gap(gaps)
+    if typical is None:
         return TempoMap(bpm=None, points=[], varies=False)
     points = []
     for i in range(0, max(1, len(gaps) - TEMPO_WINDOW // 2), TEMPO_WINDOW // 2):
-        window = gaps[i : i + TEMPO_WINDOW]
-        window = window[window > MIN_BEAT_GAP]
-        if len(window):
-            points.append(TempoPoint(time=float(beats[i]), bpm=float(60 / np.median(window))))
-    bpm = float(60 / np.median(gaps[gaps > MIN_BEAT_GAP]))
+        if gap := _typical_gap(gaps[i : i + TEMPO_WINDOW]):
+            points.append(TempoPoint(time=float(beats[i]), bpm=60 / gap))
+    bpm = 60 / typical
     low, high = np.percentile([p.bpm for p in points], [10, 90])
     return TempoMap(bpm=bpm, points=points, varies=bool((high - low) / bpm > VARIES_ABOVE))

@@ -1,0 +1,82 @@
+# GuitarAI
+
+Local-first AI app for learning guitar from your own recordings. Personal,
+non-commercial project by a Data Science & AI student who also wants to
+understand the engineering: explain significant decisions in plain language.
+
+Full specification: [PROJECT_SPEC.md](PROJECT_SPEC.md). Read the relevant section
+when needed; do not load all of it every session. Progress: [ROADMAP.md](ROADMAP.md).
+
+**Current state:** Milestones 0-2 done (player, beats, chords). Next: Milestone 3, stems.
+
+## Commands
+
+```bash
+./run.sh                                  # build if needed, serve on http://127.0.0.1:8321
+./run.sh --dev                            # hot reload on http://127.0.0.1:5173
+cd backend && uv run pytest               # add -m "not model" to skip real inference
+cd backend && uv run ruff check . && uv run ruff format .
+cd frontend && npm test && npm run typecheck
+```
+
+Environment: `GUITAR_AI_DATA`, `GUITAR_AI_WEIGHTS` (folders), `GUITAR_AI_OFFLINE=1`
+(never download). Point `GUITAR_AI_DATA` at a temporary folder for manual testing, so
+the real library is never touched.
+
+## Hardware and constraints
+
+- MacBook Pro M5, 24 GB, Apple Silicon. No CUDA. Python 3.11 through uv.
+- Free, offline after the first model download, no accounts, no paid APIs.
+- Never upload recordings. The server binds to 127.0.0.1 and refuses other origins.
+- Never commit recordings, weights or generated files (`data/`, `weights/`).
+- No model training, Docker, LangChain, MCP or agents without explicit approval.
+- Only authorized, user-provided recordings. Never use the global Python environment or sudo.
+
+## Architecture rules
+
+- **One canonical FLAC per song**, decoded once by ffmpeg. The player and every model read
+  that file. Never feed a model the original file: MP3 decoders disagree about padding.
+- **Time is seconds in the canonical file** everywhere. Never frames, ticks or MIDI.
+- **Raw predictions are never modified.** Smoothing, measures and tempo are pure functions
+  over stored raw output (`analysis/chords.py`, `analysis/measures.py`).
+- **Models run in a subprocess**, one at a time (`analysis/worker.py`).
+- **Cache keys** cover audio, model, versions, checkpoint, device, config and upstream
+  artifacts (`analysis/store.py`). Bump `adapter_version` when adapter output changes.
+- **The UI uses only the `AudioEngine` interface** (`frontend/src/audio/engine.ts`). Only
+  `services/store.ts` names an implementation.
+- **One clock:** anything that moves uses `useFrame` or `useActiveIndex`. No timers.
+- Stems must play through the same stretch node as extra channels, never separate players.
+
+## Adding a model
+
+1. Verify repository, weights, licences and dependencies. Record them in `docs/model_registry.md`.
+2. Write one adapter in `backend/src/guitar_ai/models/` returning a type from `base.py`.
+3. Add a `ModelSpec` in `registry.py` with a pinned URL and SHA-256. Keep that file torch-free.
+4. Load checkpoints with `weights_only=True` or safetensors. Never unpickle untrusted files.
+5. Compare the adapter with the original implementation on the same audio.
+6. Measure CPU and MPS including start-up; every run is a new process.
+7. If dependencies conflict, give the model its own environment and worker command.
+
+## Honesty rules
+
+- No fake features or data. Unavailable things say so.
+- Confidence is `null` when a model gives none. Softmax scores are not calibrated.
+- Never assume 4/4 or a steady tempo.
+- Test signals prove timing, not musical accuracy. Model agreement is not ground truth.
+- Chord diagrams are suggestions from a table, not detected fingerings.
+
+## Conventions
+
+- Python: typed, ruff, 100 columns. Errors shown to people use plain words and say what to do.
+- TypeScript: strict. Zustand selectors must return stable references: never build an array
+  or object inside `useApp(...)`, or React loops forever.
+- Colours and fonts come from tokens in `frontend/src/styles/index.css`. Brass means "now".
+- Tests cover logic that would fail silently. Test signals live in `backend/tests/signals.py`.
+- Small local commits on `main`. Never push unless asked.
+
+## Known traps
+
+- `signalsmith-stretch`: needs one (unused) input or the idle worklet dies; never pass
+  `outputTime`; its own `inputTime` includes latency, so we compute position ourselves.
+- librosa stays below 1.0 while the project targets Python 3.11.
+- In Milestone 4 keep the chord grid and offer three views: Chords, Tabs, Both.

@@ -2,12 +2,18 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveIndex } from '../../audio/usePosition';
 import type { LoopRange } from '../../audio/engine';
 import { engine, useApp } from '../../services/store';
-import type { ChordEvent, Measure } from '../../types/music';
+import type { BeatEvent, ChordEvent, Measure } from '../../types/music';
 import { ChordName } from './ChordName';
 import { layOutBars, type Bar } from './bars';
 
-export function ChordGrid({ measures, chords }: { measures: Measure[]; chords: ChordEvent[] }) {
-  const bars = useMemo(() => layOutBars(measures, chords), [measures, chords]);
+interface GridProps {
+  measures: Measure[];
+  chords: ChordEvent[];
+  beats: BeatEvent[];
+}
+
+export function ChordGrid({ measures, chords, beats }: GridProps) {
+  const bars = useMemo(() => layOutBars(measures, chords, beats), [measures, chords, beats]);
   const active = useActiveIndex(bars);
   const loop = useApp((s) => s.loop);
   const looping = useApp((s) => s.looping);
@@ -31,6 +37,8 @@ export function ChordGrid({ measures, chords }: { measures: Measure[]; chords: C
         seek(first.start);
       }
       setSelection(null);
+      // Mouse selection should not leave a keyboard focus ring behind.
+      (document.activeElement as HTMLElement | null)?.blur();
     };
     window.addEventListener('pointerup', finish);
     return () => window.removeEventListener('pointerup', finish);
@@ -55,7 +63,13 @@ export function ChordGrid({ measures, chords }: { measures: Measure[]; chords: C
             index={i}
             active={i === active}
             inLoop={(looping && overlaps(bar, loop)) || selected(i)}
-            unusual={usualBeats !== null && bar.number > 0 && bar.beats !== usualBeats}
+            // The first and last bars are often incomplete, which is not worth noting.
+            unusual={
+              usualBeats !== null &&
+              bar.number > 0 &&
+              i < bars.length - 1 &&
+              bar.beats !== usualBeats
+            }
             onStart={() => setSelection([i, i])}
             onReach={() => setSelection((s) => s && [s[0], i])}
           />
@@ -107,7 +121,7 @@ const BarCell = memo(
           className={`tabular absolute top-1.5 left-2 text-[10px] leading-none ${active ? 'text-brass' : 'text-faint'}`}
         >
           {bar.number || '·'}
-          {unusual && <span title={`${bar.beats} beats`}>{` · ${bar.beats} beats`}</span>}
+          {unusual && ` · ${bar.beats} ${bar.beats === 1 ? 'beat' : 'beats'}`}
         </span>
         <span className="absolute inset-x-2 top-[26px] flex h-7">
           {bar.chords.map(({ chord, offset, held }, i) => {
@@ -115,10 +129,11 @@ const BarCell = memo(
             return (
               <span
                 key={chord.start}
-                className={`min-w-0 overflow-hidden leading-7 font-semibold tracking-[-0.01em] ${
+                className={`overflow-hidden leading-7 font-semibold tracking-[-0.01em] ${
                   crowded ? 'text-[14px]' : 'text-[20px]'
                 } ${held || !chord.root ? 'text-faint' : active ? 'text-ink' : ''}`}
-                style={{ flex: `${Math.max(end - offset, 0.02)} 1 0`, marginLeft: i ? 2 : 0 }}
+                // Width follows duration, but a short chord still gets room for its name.
+                style={{ flex: `${end - offset} 1 0`, minWidth: 'fit-content', marginLeft: i ? 5 : 0 }}
               >
                 <ChordName chord={chord} />
               </span>

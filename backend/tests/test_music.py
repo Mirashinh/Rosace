@@ -49,6 +49,12 @@ def test_tempo_is_robust_and_reports_change():
     assert tempo.points[0].bpm < 85 and tempo.points[-1].bpm > 112
 
 
+def test_tempo_is_not_rounded_by_the_model_frame_grid():
+    on_grid = np.round(beats_every(60 / 96, 100) * 50) / 50
+    assert build_tempo(on_grid).bpm == pytest.approx(96, abs=0.1)
+    assert not build_tempo(on_grid).varies
+
+
 @pytest.mark.parametrize("beats", [[], [1.0], [1.0, 1.0]])
 def test_too_few_beats_give_no_tempo(beats):
     assert build_tempo(np.array(beats)).bpm is None

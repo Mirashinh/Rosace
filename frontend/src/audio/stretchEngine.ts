@@ -142,6 +142,8 @@ export class StretchEngine implements AudioEngine {
   }
 
   private stopAtEnd() {
+    // A change that is scheduled but not audible yet may lead away from the end.
+    if (this.heardAt() < this.clock.latest.at) return;
     if (this.position() < this.current.duration) return;
     this.apply({ playing: false, position: this.current.duration });
     this.halt();
@@ -182,8 +184,12 @@ export class StretchEngine implements AudioEngine {
     if (!this.context) return this.clock.latest.position;
     // While paused, show a seek at once instead of waiting for the lead time.
     if (!this.clock.latest.playing) return this.clock.latest.position;
-    const heard = this.context.currentTime - (this.context.outputLatency || 0);
-    return Math.min(this.clock.positionAt(heard), this.current.duration || Infinity);
+    return Math.min(this.clock.positionAt(this.heardAt()), this.current.duration || Infinity);
+  }
+
+  /** Context time of the sound leaving the speakers now. */
+  private heardAt(): number {
+    return this.now() - (this.context?.outputLatency || 0);
   }
 
   /** Schedule a change just far enough ahead for the stretcher to prepare it. */

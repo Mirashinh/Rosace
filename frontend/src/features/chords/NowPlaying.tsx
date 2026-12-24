@@ -14,40 +14,43 @@ export function NowPlaying({ chords }: { chords: ChordEvent[] }) {
     [chords, index, now],
   );
   return (
-    <div className="flex h-[104px] shrink-0 items-center border-b border-line px-5">
-      <Slot chord={now} label="Now" className="w-[290px] text-[46px]" diagram={84} />
-      <Slot chord={next} label="Next" className="text-[28px] text-muted" diagram={66} />
+    <div className="flex h-[112px] shrink-0 items-stretch border-b border-line">
+      <Slot label="Now" chord={now} diagram={92} className="w-[330px]" name="text-[50px]" />
+      <Slot
+        label="Next"
+        chord={next}
+        diagram={72}
+        className="w-[270px] border-l border-line text-muted"
+        name="text-[30px]"
+      />
     </div>
   );
 }
 
-function Slot({
-  chord,
-  label,
-  className,
-  diagram,
-}: {
-  chord: ChordEvent | undefined;
+interface SlotProps {
   label: string;
-  className: string;
+  chord: ChordEvent | undefined;
   diagram: number;
-}) {
+  className: string;
+  name: string;
+}
+
+/** Fixed widths, so nothing shifts sideways when the chord changes. */
+function Slot({ label, chord, diagram, className, name }: SlotProps) {
   const voicing = chord?.root && chord.quality ? suggestVoicing(chord.root, chord.quality) : null;
   return (
-    <div className="flex items-center gap-4">
-      <div className={`flex flex-col justify-center ${className}`}>
-        <span className="text-[12px] leading-none text-faint">{label}</span>
-        <span className="pt-1.5 leading-none font-semibold tracking-[-0.02em]">
-          {chord ? <ChordName chord={chord} /> : <span className="text-faint">–</span>}
-        </span>
+    <div className={`flex items-center justify-between gap-3 px-5 ${className}`}>
+      <div>
+        <p className="text-[12px] leading-none text-faint">{label}</p>
+        <p className={`pt-2 leading-none font-semibold tracking-[-0.02em] ${name}`}>
+          {chord ? <ChordName chord={chord} /> : <span className="text-line">–</span>}
+        </p>
       </div>
-      <div
-        className={label === 'Now' ? '-ml-[130px]' : ''}
-        style={{ width: diagram }}
-        title="A common shape for this chord. The recording may use another."
-      >
-        {voicing && <ChordDiagram voicing={voicing} size={diagram} />}
-      </div>
+      {voicing && (
+        <div title="A common shape for this chord. The recording may use another.">
+          <ChordDiagram voicing={voicing} size={diagram} />
+        </div>
+      )}
     </div>
   );
 }
