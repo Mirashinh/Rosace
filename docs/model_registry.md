@@ -1,6 +1,6 @@
 # Model registry
 
-Checked on 2026-12-24. "Verified" means that it ran here, not that it is accurate.
+Checked on 2026-12-24, Klangio on 2026-12-25. "Verified" means that it ran here, not that it is accurate.
 
 ## Installed
 
@@ -40,15 +40,25 @@ Checked on 2026-12-24. "Verified" means that it ran here, not that it is accurat
 | Verified | Reduced network equals the original exactly | GPU and CPU give the same notes | Timing on test signals; pitches only on real music |
 | Limitations | Slow. Optional. | Solo guitar in standard tuning; weak with other instruments | No strings or frets. Unreliable on the full mix here. |
 
+### Klangio strumming
+
+| | |
+|---|---|
+| Purpose | When a guitar is strummed, down or up |
+| Repository | [Klangio/guitar-strumming-transcription](https://github.com/Klangio/guitar-strumming-transcription) `929e403` |
+| Weights | 134 MB, Git LFS, in the repository. SHA-256 `80297850…a3ea44`, equal to the LFS pointer |
+| Licence | Apache 2.0, for the repository including the checkpoint |
+| Safety | Only tensors in the pickle, listed before loading; loaded with `weights_only=True` |
+| Device used | CPU: 11 s for a 204 s song, against 18 s on MPS |
+| Verified | Same scores as the original code, exactly, on 47 s of a separated guitar |
+| Limitations | Reports strokes for picked notes too. Directions are partly guessed from the rhythm, and often wrong on a Demucs guitar. Runs only on request |
+
+It also scores 24 major and minor chords. They are stored but not shown: ChordMini knows more chords.
+Its network code is included in reduced form, without `torchlibrosa` and `pytorch-lightning`.
+
 **Optional, chosen per song:** Beat This! `final0`, "large" (81 MB, same source and licence, SHA-256
 `8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331`, holds only tensors). Better on
 one real song and slightly worse on another: see [benchmarks.md](benchmarks.md).
-
-## Planned
-
-| Model | Milestone | Weights | Licence | Notes |
-|---|---|---|---|---|
-| [Klangio strumming](https://github.com/Klangio/guitar-strumming-transcription) | 5 | 134 MB, Git LFS | Apache 2.0 | Acoustic strumming. Checkpoint not yet inspected for safety. |
 
 **Non-commercial weights:** Guitab, MuScriptor, probably Demucs, and BS-RoFormer SW with its unknown licence cannot be used if GuitarAI is ever sold.
 

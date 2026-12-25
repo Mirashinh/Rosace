@@ -55,14 +55,19 @@ into one gain per stem.
 
 ```
 recording ─ separator ─► guitar stem ─┬─ Guitab ────► probabilities per string and fret
-                                      └─ MuScriptor ► notes without strings
+                                      ├─ MuScriptor ► notes without strings
+                                      └─ Klangio ───► scores for down and up strokes
 beats ────────────────────────────────┬─ analysis/tab.py: combine → place on beats → choose positions
                                       └► TabAnalysis (JSON) → alphaTex → alphaTab draws it
 ```
 
-Both models read the guitar stem, so their cache keys contain the key of the separation. Asking for
-a tab queues whatever is missing, in order. `tab.py` takes milliseconds, so a better rule improves
-every existing tab without running a model again.
+All three read the guitar stem, so their cache keys contain the key of the separation. Asking for
+a tab or for strokes queues whatever is missing, in order. `tab.py` takes milliseconds, so a better
+rule improves every existing tab without running a model again.
+
+The tuning and the capo are columns of the song. They only decide where a note is played, so changing
+them recomputes the tab and never runs a model. `strums.py` finds strokes in Klangio's scores and
+keeps those in bars where the notes of the tab form full chords.
 
 alphaTab reports where it drew each column. `TabView` moves its own cursor there from the audio
 clock, like everything else that moves. `audio/overlay.ts` can play the written notes on that clock.
@@ -74,6 +79,7 @@ clock, like everything else that moves. `audio/overlay.ts` can play the written 
 | beat and downbeat times, frame logits | steady beats, measures, meter, tempo map |
 | six stems, as the model returned them | "rest": the recording minus the five named stems |
 | string and fret probabilities; MuScriptor's notes | the tab: which notes, rhythm, positions, tuning |
+| scores for down and up strokes, every 10 ms | strokes, and the passages that are strummed |
 | 170 chord scores per 93 ms frame | chords at each level (Standard, Simple, Beginner) |
 
 The chord *grid* also places each chord on its nearest beat, as written charts do. The

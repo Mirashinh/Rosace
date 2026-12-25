@@ -47,23 +47,29 @@
 - [x] Hear the written tab, in time with the recording
 - [x] Fingering by a model of a hand, after two versions that were judged worse than Guitab
 
+### Milestone 5: advanced transcription
+- [x] MuScriptor as an independent transcription, compared and combined with Guitab (in Milestone 4)
+- [x] Notes that only one model hears are paler; "Guitab only" shows the first model alone
+- [x] Klangio strumming: down and up strokes in the chord grid and above the tab, run on request
+- [x] Strokes only where the guitar is strummed; unclear directions shown as a dot
+- [x] Tuning and capo chosen per song, in the tab, the chord shapes and the Guitar Pro file
+
 ## Waiting for a real recording
 - [ ] Judge beats and chords by ear on authorized music (put files in `data/inbox/`)
 - [ ] Judge the tabs by ear and with a guitar in hand
+- [ ] Judge the strokes on a song that is strummed all the way: the three songs so far are not
+- [ ] Judge the chosen tunings on a recording that really uses them
 - [ ] Judge the separated guitar, and the rests found in it, by ear
 - [x] Compare Beat This! `small0` with `final0`: neither wins on both songs, so it is a per-song choice
 - [ ] Compare BTC-CL with 2E1D, if the chords disappoint
 
-## Next: Milestone 5, advanced transcription
-- [ ] Klangio strumming directions
-- [ ] Correct a note by hand; other tunings and capo
-
-## Later
-
-### Milestone 6: intelligent correction
+## Next: Milestone 6, intelligent correction
+- [ ] Correct a note by hand
 - [ ] Alternative fingerings; a personal fingering style
 - [ ] Fine-tune Guitab on separated guitars (needs approval and training data)
 - [ ] Consensus between models, only after each one's quality is known
+
+## Later
 
 ### Ideas
 - [ ] Halve or double the detected tempo; count-in; correct a chord by hand; Tauri packaging
