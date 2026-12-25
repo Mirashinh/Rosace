@@ -236,3 +236,9 @@ We do not: a token in an address ends up in the browser history. The ID token is
 
 The answer to a sign-in arrives on a random port of this Mac that is open only for that moment, and
 counts only with the secret `state` of that attempt.
+
+### 37. The fine-tuned Guitab is not part of the app
+A night of training on separated guitars gave 1.3% better notes in tests and no convincing gain on the owner's
+songs ([benchmarks](benchmarks.md)). The bar was 10%, so it is not offered. Even on perfectly clean guitar the
+original would not reach that figure. What limits the tabs is the separator, and Guitab itself on clean guitar.
+More of the same training will not help; more kinds of real guitar with true labels might.

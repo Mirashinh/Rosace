@@ -79,3 +79,10 @@ GuitarTab, Music-Source-Separation-Training, CREPE. Links are in `PROJECT_SPEC.m
 | Result | Not clearly better: see [benchmarks.md](benchmarks.md) |
 
 Basic Pitch 0.4.0 (Spotify, Apache 2.0) served as an independent referee.
+
+| | Guitab E25, fine-tuned here on separated guitars |
+|---|---|
+| Weights | 25 MB, only on this Mac: `data/finetune/runs/main/blend.safetensors`, SHA-256 `4d4643027764812e5d8ebfe68bacbae9cfd194c551e1d7203f89471d6f64c321` |
+| Weights licence | CC BY-NC-SA 4.0, inherited from E25; MUSDB18 is non-commercial as well |
+| Trained on | GuitarSet, ChoraleBricks, QuartSet, BabySlakh (all CC BY 4.0), MUSDB18 (non-commercial) |
+| Result | +1.3% where +10% was asked: see [benchmarks.md](benchmarks.md) |

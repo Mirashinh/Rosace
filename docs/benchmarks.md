@@ -408,3 +408,46 @@ and both ways to read the beats. Changing the tuning recomputes a 361 s tab in 0
 with a capo on fret 1 gives the same tab of "Risk It All" as standard tuning, as it should. A Guitar Pro
 file saved from the app and read back has the tuning, the capo, the strokes and the right pitches. No
 recording in another tuning than standard or Drop D was available.
+
+## Fine-tuning Guitab on separated guitars
+
+Can Guitab E25 learn to cope with a guitar taken out of a band? One night, 2026-12-25. The aim was a 10%
+better note F1 on separated guitars, without losing more than a point on clean guitar. **Not reached.**
+
+GuitarSet guitars (true labels) were mixed 3 dB above to 10 dB below bands without guitar, and separated
+again with the app's own Demucs and BS-RoFormer SW. Bands: MUSDB18, and winds, strings and keys from
+ChoraleBricks, QuartSet and BabySlakh. The test uses a player (05) and bands never trained on: 60 tracks, two mixes
+each. Mean F1 per track, start within 50 ms, both models at the threshold that was best on validation
+(0.6 for both). The same code reproduces the author's published 0.861 and 0.838 exactly.
+
+| | Pitch, old | Pitch, new | String and fret, old | New |
+|---|---|---|---|---|
+| Demucs | 0.828 | 0.850 (+2.0 to +3.4%) | 0.768 | 0.802 (+3.2 to +5.8%) |
+| BS-RoFormer SW | 0.917 | 0.917 (-0.3 to +0.4%) | 0.874 | 0.879 (-0.2 to +1.5%) |
+| Both, the main figure | 0.872 | 0.884 (**+1.3%**, +0.9 to +1.7%) | 0.821 | 0.841 (+1.7 to +3.2%) |
+| Clean guitar | 0.928 | 0.928 (-0.4 to +0.4%) | 0.900 | 0.902 (-0.5 to +1.0%) |
+
+- **The aim was out of reach from the start.** On clean guitar the old model scores 0.928. Not being disturbed
+  by the band at all would therefore give 6%, not 10%.
+- The gain is real but small, and only with Demucs. It is largest where the guitar is quiet (-10 to -7 dB: 0.748
+  to 0.785) and where winds, strings or keys play (0.814 to 0.846, against 0.854 to 0.858 without them).
+- Choosing a cleaner separator matters far more: BS-RoFormer SW instead of Demucs is worth 9 points.
+- So does the threshold. The old model at 0.6 instead of its stored 0.45 gains 1.6 points here (0.856 to
+  0.872), more than a night of training. On real songs it also loses notes, see below.
+- Averaging the weights (75% new, 25% original) was better on validation than either alone.
+
+**On real songs there is no convincing gain.** Referee: what MuScriptor hears in the BS-RoFormer SW guitar,
+a guess and not the truth. Found / confirmed, for the notes of Guitab alone:
+
+| | Old, 0.45 as in the app | Old, 0.6 | Fine-tuned, 0.6 |
+|---|---|---|---|
+| "Risk It All", Demucs | 76% / 46% | 67% / 57% | 68% / 56% |
+| "Risk It All", BS-RoFormer SW | 84% / 89% | 73% / 93% | 79% / 87% |
+| "Last Christmas", BS-RoFormer SW | 67% / 73% | 62% / 79% | 63% / 80% |
+
+Most of the difference with the app comes from the threshold, not from the training. Listening files:
+"Guitab test - old" and "- fine-tuned", first 90 s of "Risk It All". **Nobody has judged them yet.**
+
+Limits: the bands are not playing with the guitar, although key and tempo were matched for about 70% of the
+mixes. GuitarSet is one acoustic guitar. Demucs learned from MUSDB18's training songs, so its separation of
+training and validation bands is probably better than on an unknown song.
