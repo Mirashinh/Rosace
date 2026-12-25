@@ -12,7 +12,7 @@ import soundfile as sf
 
 from guitar_ai import library, youtube
 from guitar_ai.audio import AudioError
-from guitar_ai.db import Database
+from guitar_ai.db import SCHEMA_VERSION, Database
 
 FLASHES = [0.5, 1.5, 2.5]
 
@@ -172,6 +172,28 @@ def test_offline_mode_refuses_links(client):
     assert "turned off" in lines(response)[-1]["error"]
 
 
+def test_a_library_from_before_tunings_keeps_its_songs(tmp_path):
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            "CREATE TABLE songs (id TEXT PRIMARY KEY, title TEXT NOT NULL,"
+            " has_video INTEGER NOT NULL DEFAULT 0, source_url TEXT)"
+        )
+        db.execute("INSERT INTO songs VALUES ('a', 'Old song', 1, 'https://example.org')")
+        db.execute("PRAGMA user_version = 2")
+    with Database(path).connect() as db:
+        row = dict(db.execute("SELECT * FROM songs").fetchone())
+        assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert row == {
+        "id": "a",
+        "title": "Old song",
+        "has_video": 1,
+        "source_url": "https://example.org",
+        "tuning": "auto",
+        "capo": 0,
+    }
+
+
 def test_a_library_from_before_videos_still_opens(tmp_path):
     path = tmp_path / "old.db"
     with sqlite3.connect(path) as db:
@@ -181,4 +203,11 @@ def test_a_library_from_before_videos_still_opens(tmp_path):
     for _ in range(2):  # the second time there is nothing left to do
         with Database(path).connect() as db:
             row = dict(db.execute("SELECT * FROM songs").fetchone())
-            assert row == {"id": "a", "title": "Old song", "has_video": 0, "source_url": None}
+            assert row == {
+                "id": "a",
+                "title": "Old song",
+                "has_video": 0,
+                "source_url": None,
+                "tuning": "auto",
+                "capo": 0,
+            }

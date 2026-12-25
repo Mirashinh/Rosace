@@ -12,6 +12,9 @@ A view like the others: the stored predictions are never changed. Three steps:
    frets, moves as little as possible and plays a pitch where it just played it. Guitab's
    probabilities decide where that leaves a choice.
 
+The tuning and the capo are the owner's choice, or guessed. They only decide where a note is
+played, so another choice never runs a model again.
+
 The costs are choices, not calibrated values.
 """
 
@@ -24,11 +27,19 @@ import numpy as np
 
 from ..models.base import RawNotes, RawTab
 from ..models.guitab.vendor.notes import OPEN_PITCH, STRINGS, extract_notes
-from ..schemas import Measure, TabBar, TabBeat, TabNote
+from ..schemas import Measure, TabBar, TabBeat, TabNote, TuningChoice, TuningName
 
 STRUCK = 0.45  # how sure Guitab must be of an attack; the model's own setting
 STANDARD = OPEN_PITCH
-DROP_D = {**OPEN_PITCH, 6: OPEN_PITCH[6] - 2}
+LOWERED: dict[TuningName, tuple[int, ...]] = {  # semitones below standard, high E first
+    "standard": (0, 0, 0, 0, 0, 0),
+    "drop_d": (0, 0, 0, 0, 0, 2),
+    "half_down": (1, 1, 1, 1, 1, 1),
+    "whole_down": (2, 2, 2, 2, 2, 2),
+    "dadgad": (2, 2, 0, 0, 0, 2),
+    "open_g": (2, 0, 0, 0, 2, 2),
+    "open_d": (2, 2, 1, 0, 0, 2),
+}
 LOW_NOTES = 5  # this many below the low E, and one note in a hundred, mean Drop D
 
 SAME_NOTE = 0.05  # seconds between two models hearing one note
@@ -65,6 +76,26 @@ class Heard:
     string: int | None = None  # where Guitab hears it
 
 
+@dataclass(frozen=True)
+class Neck:
+    """How the guitar is set up. Frets are counted from the capo, as guitarists do."""
+
+    name: TuningName = "standard"
+    capo: int = 0
+
+    def tuned(self, string: int) -> int:
+        """The open string without capo."""
+        return STANDARD[string] - LOWERED[self.name][string - 1]
+
+    @property
+    def lowest(self) -> int:
+        return min(self.tuned(string) for string in STRINGS) + self.capo
+
+    def fret(self, pitch: int, string: int) -> int | None:
+        fret = pitch - self.tuned(string) - self.capo
+        return fret if 0 <= fret <= HIGHEST_FRET - self.capo else None
+
+
 @dataclass
 class Group:
     """Notes struck together."""
@@ -78,40 +109,46 @@ class Group:
 # -- 1. which notes ----------------------------------------------------------
 
 
-def find_tuning(other: RawNotes | None) -> dict[int, int]:
-    """Drop D if there are low Ds that a guitar in standard tuning does not have.
+def find_neck(other: RawNotes | None, choice: TuningChoice = "auto", capo: int = 0) -> Neck:
+    """The chosen tuning, or Drop D if there are low notes that standard tuning does not have.
 
-    Guitab only knows standard tuning, so this needs the second opinion. Other tunings
-    are not recognised.
+    Guitab only knows standard tuning, so guessing needs the second opinion. Other tunings
+    are not recognised, and neither is a capo.
     """
+    if choice != "auto":
+        return Neck(choice, capo)
+    standard, drop_d = Neck("standard", capo), Neck("drop_d", capo)
     if other is None:
-        return STANDARD
-    low = other.pitch[other.pitch < STANDARD[6]]
+        return standard
+    low = other.pitch[other.pitch < standard.lowest]
     enough = len(low) >= max(LOW_NOTES, len(other.pitch) / 100)
-    return DROP_D if enough and np.percentile(low, 10) >= DROP_D[6] else STANDARD
+    return drop_d if enough and np.percentile(low, 10) >= drop_d.lowest else standard
 
 
-def _seen(tab: RawTab, note: Heard, tuning: dict[int, int]) -> dict[tuple[int, int], float]:
-    """Guitab's probability of every position of this pitch, just after the note starts."""
+def _seen(tab: RawTab, note: Heard, neck: Neck) -> dict[tuple[int, int], float]:
+    """Guitab's probability of every position of this pitch, just after the note starts.
 
-    def probability(column: int, string: int) -> float:
-        # Guitab counts frets as if in standard tuning.
-        fret = note.pitch - STANDARD[string]
-        return float(window[:, column, fret + 1].max(initial=0)) if 0 <= fret <= 19 else 0.0
-
+    Guitab counts frets as if in standard tuning, so it is asked about the pitch on each string.
+    On a lowered string some pitches lie below what it knows. Those positions count as much as
+    its best other one: it cannot have an opinion about them.
+    """
     first = max(int((note.onset - 0.02) * tab.frames_per_second), 0)
     window = tab.frets[first : first + 9]
-    return {
-        (string, note.pitch - tuning[string]): probability(column, string)
-        for column, string in enumerate(STRINGS)
-        if 0 <= note.pitch - tuning[string] <= HIGHEST_FRET
-    }
+    seen: dict[tuple[int, int], float | None] = {}
+    for column, string in enumerate(STRINGS):
+        if (fret := neck.fret(note.pitch, string)) is None:
+            continue
+        known = note.pitch - STANDARD[string]
+        inside = 0 <= known <= 19
+        seen[string, fret] = float(window[:, column, known + 1].max(initial=0)) if inside else None
+    best = max((p for p in seen.values() if p is not None), default=0.0)
+    return {place: best if p is None else p for place, p in seen.items()}
 
 
 def combine(
     tab: RawTab,
     other: RawNotes | None,
-    tuning: dict[int, int] = STANDARD,
+    neck: Neck = Neck(),
     clean: bool = True,
 ) -> list[Heard]:
     first = [
@@ -142,7 +179,9 @@ def combine(
         else:
             alone.append(replace(note, sure=False))
     # Guitab cannot hear below its lowest string, so there MuScriptor is on its own.
-    below = [n for notes in by_pitch.values() for n in notes if tuning[6] <= n.pitch < STANDARD[6]]
+    below = [
+        n for notes in by_pitch.values() for n in notes if neck.lowest <= n.pitch < STANDARD[6]
+    ]
     if not clean:
         return _without_echoes(shared + [replace(note, sure=False) for note in below])
     alone += [replace(note, sure=False) for note in below]
@@ -249,11 +288,11 @@ def quantize(
 Shape = tuple[tuple[int, int], ...]  # (string, fret) of every note
 
 
-def _evidence(tab: RawTab, note: Heard, tuning: dict[int, int]) -> dict[tuple[int, int], float]:
+def _evidence(tab: RawTab, note: Heard, neck: Neck) -> dict[tuple[int, int], float]:
     """Every position of this pitch and what it costs by itself."""
     return {
         (string, fret): -TRUST * float(np.log(max(seen, 0.02))) + 0.03 * fret
-        for (string, fret), seen in _seen(tab, note, tuning).items()
+        for (string, fret), seen in _seen(tab, note, neck).items()
     }
 
 
@@ -312,13 +351,13 @@ def _extend(path: _Path, cost: float, shape: Shape, group: Group) -> _Path:
     return _Path(cost, hand, recent, shape, now, path)
 
 
-def choose_positions(groups: list[Group], tab: RawTab, tuning: dict[int, int] = STANDARD) -> int:
+def choose_positions(groups: list[Group], tab: RawTab, neck: Neck) -> int:
     """Fill in ``positions``. Returns how many notes no hand could play."""
     dropped = 0
     paths = [_Path(0.0, None, {}, (), -np.inf, None)]
     played = []
     for group in groups:
-        evidence = {id(n): _evidence(tab, n, tuning) for n in group.notes}
+        evidence = {id(n): _evidence(tab, n, neck) for n in group.notes}
         playable = [n for n in group.notes if evidence[id(n)]]
         # Keep sure notes first, then the clearest ones.
         playable.sort(key=lambda n: (not n.sure, min(evidence[id(n)].values())))
@@ -444,7 +483,7 @@ class Tab:
     notes: int
     sure: int
     left_out: int
-    tuning: dict[int, int]
+    neck: Neck
 
 
 def build_tab(
@@ -453,19 +492,21 @@ def build_tab(
     measures: list[Measure],
     beats: np.ndarray,
     clean: bool = True,
+    tuning: TuningChoice = "auto",
+    capo: int = 0,
 ) -> Tab:
     """``clean``: whether the guitar was isolated well enough to trust a single model.
 
     Without ``other`` this is what Guitab hears: its notes, on its strings.
     """
-    tuning = find_tuning(other)
-    groups, outside = quantize(combine(tab, other, tuning, clean), measures, beats)
-    unplayable = choose_positions(groups, tab, tuning)
+    neck = find_neck(other, tuning, capo)
+    groups, outside = quantize(combine(tab, other, neck, clean), measures, beats)
+    unplayable = choose_positions(groups, tab, neck)
     notes = [n for g in groups for n in g.notes]
     return Tab(
         bars=write_bars(groups, measures, beats),
         notes=len(notes),
         sure=sum(n.sure is True for n in notes),
         left_out=outside + unplayable,
-        tuning=tuning,
+        neck=neck,
     )

@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE songs (
@@ -23,7 +23,9 @@ CREATE TABLE songs (
     created_at REAL NOT NULL,
     last_opened_at REAL,
     has_video INTEGER NOT NULL DEFAULT 0,
-    source_url TEXT
+    source_url TEXT,
+    tuning TEXT NOT NULL DEFAULT 'auto',
+    capo INTEGER NOT NULL DEFAULT 0
 );
 -- One row per inference that finished. Rows are never updated.
 CREATE TABLE runs (
@@ -62,6 +64,10 @@ MIGRATIONS = {
     1: [
         "ALTER TABLE songs ADD COLUMN has_video INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE songs ADD COLUMN source_url TEXT",
+    ],
+    2: [
+        "ALTER TABLE songs ADD COLUMN tuning TEXT NOT NULL DEFAULT 'auto'",
+        "ALTER TABLE songs ADD COLUMN capo INTEGER NOT NULL DEFAULT 0",
     ],
 }
 

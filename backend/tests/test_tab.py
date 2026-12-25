@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from guitar_ai.analysis.tab import TICKS, build_tab, combine
+from guitar_ai.analysis.tab import TICKS, Neck, build_tab, combine
 from guitar_ai.models.base import RawNotes, RawTab
 from guitar_ai.models.guitab.vendor.notes import FPS, OPEN_PITCH, STRINGS
 from guitar_ai.schemas import Measure
@@ -196,12 +196,12 @@ def test_drop_d_is_recognised_by_its_low_notes():
     raw = heard((3.0, 6, 0, 0.4))
     low = [(38, t, t + 0.4) for t in times]
     made = build_tab(raw, second(*low, (40, 3.0, 3.4)), MEASURES, BEATS)
-    assert made.tuning[6] == 38 and made.tuning[5] == 45
+    assert (made.neck.name, made.neck.tuned(6), made.neck.tuned(5)) == ("drop_d", 38, 45)
     struck = [notes for bar in made.bars for _, notes in columns(bar)[0]]
     assert struck == [[(6, 0)]] * 6 + [[(6, 2)]]
     # One stray low note is a mistake of the model, not a tuning.
     few = build_tab(raw, second(low[0], (40, 3.0, 3.4)), MEASURES, BEATS)
-    assert few.tuning[6] == 40 and few.notes == 1
+    assert few.neck.name == "standard" and few.notes == 1
 
 
 def test_other_instruments_are_kept_out_of_a_leaky_guitar():
@@ -237,3 +237,59 @@ def test_the_first_chord_may_come_just_before_the_first_beat():
     bars, count, _, left_out = tab(raw, None, measures, BEATS[2:7])
     assert columns(bars[0])[0] == [(0, [(4, 2), (5, 3)])]
     assert (count, left_out) == (2, 1)
+
+
+E_SHAPE = {6: 0, 5: 2, 4: 2, 3: 1, 2: 0, 1: 0}
+
+
+def sounding(neck_name, capo=0, shape=E_SHAPE):
+    """What both models hear when somebody holds this shape: pitches, on standard strings."""
+    neck = Neck(neck_name, capo)
+    pitches = [neck.tuned(s) + capo + f for s, f in shape.items()]
+    positions = {}  # Guitab hears a string that is too low for it as the next one, higher up
+    for own, pitch in zip(shape, pitches, strict=True):
+        if possible := [s for s in range(own, 7) if pitch >= OPEN_PITCH[s]]:
+            positions[possible[0]] = pitch - OPEN_PITCH[possible[0]]
+    raw = heard(*[(0, s, f, 0.4) for s, f in positions.items()])
+    return raw, second(*[(p, 0.0, 0.4) for p in pitches])
+
+
+@pytest.mark.parametrize("capo", [0, 2, 9])
+@pytest.mark.parametrize("name", ["standard", "half_down", "whole_down"])
+def test_a_shape_reads_the_same_in_every_lowered_tuning_and_with_a_capo(name, capo):
+    raw, other = sounding(name, capo)
+    made = build_tab(raw, other, MEASURES, BEATS, tuning=name, capo=capo)
+    [(_, notes)] = columns(made.bars[0])[0]
+    assert dict(notes) == E_SHAPE
+    assert (made.neck.name, made.neck.capo, made.left_out) == (name, capo, 0)
+
+
+@pytest.mark.parametrize(
+    ("name", "open_strings"),
+    [
+        ("drop_d", [38, 45, 50, 55, 59, 64]),
+        ("dadgad", [38, 45, 50, 55, 57, 62]),
+        ("open_g", [38, 43, 50, 55, 59, 62]),
+        ("open_d", [38, 45, 50, 54, 57, 62]),
+    ],
+)
+def test_open_strings_of_other_tunings(name, open_strings):
+    assert [Neck(name).tuned(s) for s in (6, 5, 4, 3, 2, 1)] == open_strings
+    raw, other = sounding(name, shape=dict.fromkeys(range(1, 7), 0))
+    made = build_tab(raw, other, MEASURES, BEATS, tuning=name)
+    [(_, notes)] = columns(made.bars[0])[0]
+    assert notes == [(s, 0) for s in range(1, 7)]
+
+
+def test_notes_below_the_capo_are_left_out_and_counted():
+    raw = heard((0, 6, 1, 0.4), (0.5, 5, 5, 0.4))  # F2, then D3
+    made = build_tab(raw, None, MEASURES, BEATS, capo=3)
+    assert columns(made.bars[0])[0] == [(24, [(5, 2)])]
+    assert (made.notes, made.left_out) == (1, 1)
+
+
+def test_drop_d_is_also_recognised_above_a_capo():
+    raw = heard((3.0, 5, 5, 0.4))
+    low = [(40, 0.5 * i, 0.5 * i + 0.4) for i in range(6)]  # D strings, two frets up
+    assert build_tab(raw, second(*low), MEASURES, BEATS, capo=2).neck == Neck("drop_d", 2)
+    assert build_tab(raw, second(*low), MEASURES, BEATS).neck == Neck("standard", 0)

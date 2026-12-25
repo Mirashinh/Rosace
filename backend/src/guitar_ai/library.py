@@ -166,8 +166,8 @@ class Library:
 
     def update(self, song_id: str, change: SongUpdate) -> Song:
         fields = change.model_dump(exclude_unset=True)
-        if fields.get("title", "") is None:
-            del fields["title"]
+        # Only an artist can be cleared.
+        fields = {k: v for k, v in fields.items() if v is not None or k == "artist"}
         if fields:
             assignments = ", ".join(f"{name} = ?" for name in fields)  # names come from the schema
             with self.db.connect() as db:

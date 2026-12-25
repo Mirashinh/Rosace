@@ -35,6 +35,7 @@ from .schemas import (
     Song,
     SongUpdate,
     StemAnalysis,
+    StrumAnalysis,
     TabAnalysis,
     TabReading,
     YouTubeImport,
@@ -190,7 +191,13 @@ def song_tab(
     s: S, song_id: str, steady: bool = True, reading: TabReading = "combined"
 ) -> TabAnalysis | None:
     """Needs beats, separated instruments and Guitab. None until all three are there."""
-    return s.store.tab(song_id, s.library.get(song_id).duration, steady, reading)
+    return s.store.tab(s.library.get(song_id), steady, reading)
+
+
+@router.get("/songs/{song_id}/strums")
+def song_strums(s: S, song_id: str, steady: bool = True) -> StrumAnalysis | None:
+    """Needs everything a tab needs, and the strumming model."""
+    return s.store.strums(s.library.get(song_id), steady)
 
 
 @router.get("/songs/{song_id}/stems")

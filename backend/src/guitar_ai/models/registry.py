@@ -11,6 +11,7 @@ _ROFORMER_WEIGHTS_COMMIT = "a443a2985534b3bc815ef54a5d446c6a0390f974"
 _GUITAB_COMMIT = "b2537dcd1ad68fa2c1cde35496a353b0a33081d6"
 _GUITAB_WEIGHTS_COMMIT = "883d88c9f134ca8a0db3659fc26656fd027407eb"
 _MUSCRIPTOR_WEIGHTS_COMMIT = "f32236969308476e01fd3aae67357de5feb05a2d"
+_KLANGIO_COMMIT = "929e403f3256b055c1eea27064ae39f36905359e"
 _DEMUCS_WEIGHTS_COMMIT = "3c5ee475be622df764938de97e4281a7b07ffa58"
 
 # The first model of each kind is the default, and the interface lists them in this order.
@@ -162,13 +163,41 @@ MODELS: dict[str, ModelSpec] = {
             listens_to="guitar",
             manual_page="https://huggingface.co/MuScriptor/muscriptor-medium",
         ),
+        ModelSpec(
+            id="klangio-strumming",
+            kind="strums",
+            name="Klangio Strumming",
+            description="Down and up strokes. Made for one strummed acoustic guitar. It also"
+            " reports strokes where a guitar is picked, so those passages are left out.",
+            adapter="guitar_ai.models.klangio:KlangioStrums",
+            version=_KLANGIO_COMMIT[:7],
+            adapter_version=1,
+            weights=WeightFile(
+                # The file is in Git LFS, which this address serves directly.
+                url="https://media.githubusercontent.com/media/Klangio/guitar-strumming-transcription/"
+                f"{_KLANGIO_COMMIT}/checkpoints/wc/step%3D19000-f1%3D0.8225.ckpt",
+                filename="klangio-strumming.ckpt",
+                sha256="80297850d7d2150093d5ae2bcb090466566ad24fa835a5c1e67f16ca38a3ea44",
+                size_bytes=134_344_202,
+            ),
+            code_license="Apache 2.0",
+            weights_license="Apache 2.0",
+            homepage="https://github.com/Klangio/guitar-strumming-transcription",
+            device="cpu",
+            listens_to="guitar",
+        ),
     ]
 }
 
 DEFAULT_MODEL: dict[AnalysisKind, str] = {
     kind: next(spec.id for spec in MODELS.values() if spec.kind == kind)
-    for kind in ("beats", "chords", "stems", "tab", "notes")
+    for kind in ("beats", "chords", "stems", "tab", "notes", "strums")
 }
+
+# Results that belong to one separation, and change or disappear with it.
+MADE_FROM_GUITAR: tuple[AnalysisKind, ...] = tuple(
+    kind for kind, model in DEFAULT_MODEL.items() if MODELS[model].listens_to == "guitar"
+)
 
 
 def get_spec(model_id: str) -> ModelSpec:
