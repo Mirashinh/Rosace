@@ -1,6 +1,16 @@
 /** Mirrors backend/src/guitar_ai/schemas.py. All times are in seconds. */
-export type AnalysisKind = 'beats' | 'chords' | 'stems' | 'tab' | 'notes';
+export type AnalysisKind = 'beats' | 'chords' | 'stems' | 'tab' | 'notes' | 'strums';
 export type StemName = 'guitar' | 'vocals' | 'bass' | 'drums' | 'piano' | 'other';
+/** How the guitar is tuned. "auto": standard, or Drop D if its low notes say so. */
+export type TuningName =
+  | 'standard'
+  | 'drop_d'
+  | 'half_down'
+  | 'whole_down'
+  | 'dadgad'
+  | 'open_g'
+  | 'open_d';
+export type TuningChoice = 'auto' | TuningName;
 export type ChordLevel = 'standard' | 'simple' | 'beginner';
 
 export interface Song {
@@ -18,6 +28,9 @@ export interface Song {
   /** The web address it was imported from, or null for a file. */
   source_url: string | null;
   analyzed: AnalysisKind[];
+  tuning: TuningChoice;
+  /** Fret of the capo, 0 without one. */
+  capo: number;
 }
 
 export interface ModelRun {
@@ -94,6 +107,7 @@ export interface StemAnalysis {
 export interface TabNote {
   /** 1 is the high E. */
   string: number;
+  /** Counted from the capo. */
   fret: number;
   /** Still sounding, not struck again. */
   tied: boolean;
@@ -119,12 +133,34 @@ export interface TabAnalysis {
   notes: number;
   sure: number;
   left_out: number;
-  /** MIDI pitch of the open strings, high E first. */
+  /** MIDI pitch of the open strings without capo, high E first. */
   tuning: number[];
+  tuning_name: TuningName;
+  capo: number;
   run: ModelRun;
   second: ModelRun | null;
   has_second: boolean;
   separator: string;
+}
+
+export interface Stroke {
+  time: number;
+  /** Null when the model scores both directions about the same. */
+  direction: 'down' | 'up' | null;
+  /** The model's own score for its best guess. Not calibrated. */
+  score: number;
+}
+
+/** Only the strummed passages. The model also reports strokes where a guitar is picked. */
+export interface StrumAnalysis {
+  strokes: Stroke[];
+  passages: { start: number; end: number; first_bar: number; last_bar: number }[];
+  strummed_bars: number;
+  /** Bars in which the guitar plays. */
+  bars: number;
+  /** Whether the guitar was isolated well enough to rely on the directions. */
+  clean: boolean;
+  run: ModelRun;
 }
 
 export interface Job {

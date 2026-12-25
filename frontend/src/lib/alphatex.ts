@@ -1,8 +1,20 @@
 import { chordName } from './chords';
-import type { ChordEvent, TabAnalysis, TabBeat } from '../types/music';
+import type { ChordEvent, Stroke, TabAnalysis, TabBeat } from '../types/music';
+
+interface Strokes {
+  /** From strokesOnTab. */
+  on: Map<string, Stroke>;
+  /** Arrows to read on the screen, or the pick strokes that Guitar Pro knows. */
+  as: 'arrows' | 'pick strokes';
+}
 
 /** alphaTex is alphaTab's text format. Writing it keeps our own types free of theirs. */
-export function toAlphaTex(tab: TabAnalysis, chords: ChordEvent[], about: { title: string; artist: string | null }): string {
+export function toAlphaTex(
+  tab: TabAnalysis,
+  chords: ChordEvent[],
+  about: { title: string; artist: string | null },
+  strokes?: Strokes,
+): string {
   const names = chordNames(tab, chords);
   const head = [
     `\\title ${quote(about.title)}`,
@@ -11,26 +23,40 @@ export function toAlphaTex(tab: TabAnalysis, chords: ChordEvent[], about: { titl
     '\\track "Guitar"',
     '\\staff {tabs}',
     `\\tuning (${tab.tuning.map(pitchName).join(' ')})`,
+    ...(tab.capo ? [`\\capo ${tab.capo}`] : []),
   ];
   let meter = 0;
   const bars = tab.bars.map((bar, i) => {
     const sign = bar.beats === meter ? '' : `\\ts ${bar.beats} 4 `;
     meter = bar.beats;
-    return sign + bar.content.map((beat, j) => column(beat, names.get(`${i}.${j}`))).join(' ');
+    return sign + bar.content
+      .map((beat, j) => column(beat, names.get(`${i}.${j}`), strokeEffect(strokes, `${i}.${j}`)))
+      .join(' ');
   });
   return `${head.join('\n')}\n${bars.join(' |\n')} |`;
 }
 
-function column(beat: TabBeat, chord: string | undefined): string {
+function strokeEffect(strokes: Strokes | undefined, key: string): string[] {
+  const stroke = strokes?.on.get(key);
+  if (!strokes || !stroke) return [];
+  if (strokes.as === 'arrows') return [`txt ${quote(ARROWS[stroke.direction ?? 'unclear'])}`];
+  return stroke.direction ? [stroke.direction === 'down' ? 'sd' : 'su'] : [];
+}
+
+function column(beat: TabBeat, chord: string | undefined, stroke: string[]): string {
   const notes = beat.notes.map((n) => `${n.tied ? '-' : n.fret}.${n.string}`);
   const what = notes.length ? `(${notes.join(' ')})` : 'r';
   const effects = [
     ...(beat.dots ? ['d'] : []),
     ...(beat.triplet ? ['tu 3'] : []),
+    ...stroke,
     ...(chord ? [`ch ${quote(chord)}`] : []),
   ];
   return `${what}.${beat.value}${effects.length ? `{${effects.join(' ')}}` : ''}`;
 }
+
+/** The way the hand moves, as in chord books. A dot: a stroke whose direction is unclear. */
+export const ARROWS = { down: '↓', up: '↑', unclear: '•' } as const;
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const pitchName = (midi: number) => `${NOTES[midi % 12]}${Math.floor(midi / 12) - 1}`;

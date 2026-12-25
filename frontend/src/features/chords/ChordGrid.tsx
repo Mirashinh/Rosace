@@ -6,6 +6,7 @@ import type { BeatEvent, ChordEvent, Measure } from '../../types/music';
 import { ChordName } from './ChordName';
 import { layOutBars, type Bar } from './bars';
 import { findRests } from '../../lib/rests';
+import { strokesInBars, type PlacedStroke } from '../../lib/strokes';
 
 interface GridProps {
   measures: Measure[];
@@ -24,6 +25,11 @@ export function ChordGrid({ measures, chords, beats }: GridProps) {
   const bars = useMemo(
     () => layOutBars(measures, chords, beats, rests),
     [measures, chords, beats, rests],
+  );
+  const strums = useApp((s) => (s.showStrums ? s.strums : null));
+  const strokes = useMemo(
+    () => (strums?.strokes.length ? strokesInBars(measures, beats, strums.strokes) : null),
+    [measures, beats, strums],
   );
   const active = useActiveIndex(bars);
   const loop = useApp((s) => s.loop);
@@ -73,6 +79,7 @@ export function ChordGrid({ measures, chords, beats }: GridProps) {
             key={bar.start}
             bar={bar}
             index={i}
+            strokes={strokes?.[i] ?? NO_STROKES}
             active={i === active}
             inLoop={(looping && overlaps(bar, loop)) || selected(i)}
             // The first and last bars are often incomplete, which is not worth noting.
@@ -97,8 +104,11 @@ function overlaps(bar: Measure, loop: LoopRange | null): boolean {
   return middle >= loop.start && middle < loop.end;
 }
 
+const NO_STROKES: PlacedStroke[] = [];
+
 interface CellProps {
   bar: Bar;
+  strokes: PlacedStroke[];
   index: number;
   active: boolean;
   inLoop: boolean;
@@ -108,7 +118,7 @@ interface CellProps {
 }
 
 const BarCell = memo(
-  function BarCell({ bar, active, inLoop, unusual, onStart, onReach }: CellProps) {
+  function BarCell({ bar, strokes, active, inLoop, unusual, onStart, onReach }: CellProps) {
     const name = bar.number === 0 ? 'Pickup' : `Bar ${bar.number}`;
     // A chord held over from the bar before is not worth naming if the bar opens in silence.
     const names = bar.chords.filter(({ held }) => !held || !bar.rests.includes(0));
@@ -118,7 +128,9 @@ const BarCell = memo(
       <button
         type="button"
         aria-current={active || undefined}
-        aria-label={bar.rests.length ? `${name}, with rests` : name}
+        aria-label={[name, bar.rests.length && 'with rests', strokes.length && `strummed ${spoken(strokes)}`]
+          .filter(Boolean)
+          .join(', ')}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.releasePointerCapture(event.pointerId);
@@ -138,7 +150,7 @@ const BarCell = memo(
           {bar.number || '·'}
           {unusual && ` · ${bar.beats} ${bar.beats === 1 ? 'beat' : 'beats'}`}
         </span>
-        <span className="absolute inset-x-2 top-[26px] flex h-7">
+        <span className={`absolute inset-x-2 flex h-7 ${strokes.length ? 'top-[21px]' : 'top-[26px]'}`}>
           {names.map(({ chord, offset, held }, i) => {
             const end = names[i + 1]?.offset ?? 1;
             return (
@@ -162,6 +174,9 @@ const BarCell = memo(
               <QuarterRest key={beat} left={`${((beat + 0.5) / bar.beats) * 100}%`} />
             ))}
         </span>
+        {strokes.map(({ stroke, offset }) => (
+          <StrokeMark key={stroke.time} direction={stroke.direction} offset={offset} active={active} />
+        ))}
         <span aria-hidden className="absolute inset-x-2 bottom-2 flex gap-[3px]">
           {Array.from({ length: Math.min(bar.beats, 12) }, (_, i) => (
             <span key={i} className={`h-[2px] flex-1 ${active ? 'bg-brass/60' : 'bg-line'}`} />
@@ -172,11 +187,40 @@ const BarCell = memo(
   },
   (a, b) =>
     a.bar === b.bar &&
+    a.strokes === b.strokes &&
     a.active === b.active &&
     a.inLoop === b.inLoop &&
     a.unusual === b.unusual &&
     a.index === b.index,
 );
+
+const spoken = (strokes: PlacedStroke[]) =>
+  strokes.map(({ stroke }) => stroke.direction ?? 'unclear').join(' ');
+
+/** Between the chord names and the beats, at the moment of the stroke. */
+function StrokeMark(props: { direction: 'down' | 'up' | null; offset: number; active: boolean }) {
+  return (
+    <span aria-hidden className="absolute inset-x-2 bottom-[12px] h-[10px]">
+      <svg
+        viewBox="0 0 7 10"
+        className={`absolute h-[10px] w-[7px] ${props.active ? 'text-ink' : 'text-muted'}`}
+        style={{ left: `${props.offset * 100}%` }}
+      >
+        {props.direction ? (
+          <path
+            d="M3.5 .5v8.6M.8 6.4 3.5 9.2 6.2 6.4"
+            transform={props.direction === 'up' ? 'rotate(180 3.5 5)' : undefined}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.2}
+          />
+        ) : (
+          <circle cx={3.5} cy={5} r={1.5} fill="currentColor" />
+        )}
+      </svg>
+    </span>
+  );
+}
 
 function QuarterRest({ left }: { left: string }) {
   return (

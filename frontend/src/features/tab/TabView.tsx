@@ -3,7 +3,9 @@ import { Download, Ear, Minus, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useActiveIndex, useFrame } from '../../audio/usePosition';
 import { toAlphaTex } from '../../lib/alphatex';
+import { strokesOnTab } from '../../lib/strokes';
 import { indexAt } from '../../lib/time';
+import { describeSetup } from '../../lib/tunings';
 import { Button, IconButton, Segments } from '../../lib/ui';
 import { engine, isBusy, useApp } from '../../services/store';
 import type { ChordEvent, TabAnalysis, TabReading } from '../../types/music';
@@ -29,6 +31,8 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
   const song = useApp((s) => s.song);
   const loop = useApp((s) => (s.looping ? s.loop : null));
   const hearTab = useApp((s) => s.hearTab);
+  const strums = useApp((s) => (s.showStrums ? s.strums : null));
+  const strokes = useMemo(() => strokesOnTab(tab, strums?.strokes ?? []), [tab, strums]);
   const { setTabZoom, toggleHearTab, notify } = useApp.getState();
   const host = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -65,11 +69,12 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
   useEffect(() => {
     if (!drawing) return;
     const { tools, api, settings } = drawing;
-    const score = tools.readScore(toAlphaTex(tab, chords, { title, artist }), tab, settings);
+    const tex = toAlphaTex(tab, chords, { title, artist }, { on: strokes, as: 'arrows' });
+    const score = tools.readScore(tex, tab, settings);
     shown.current = { score, tab };
     setLayout(null);
     api.renderScore(score, [0]);
-  }, [drawing, tab, chords, title, artist]);
+  }, [drawing, tab, chords, strokes, title, artist]);
 
   useEffect(() => {
     if (!drawing || drawing.settings.display.scale === zoom) return;
@@ -157,8 +162,9 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
   };
 
   const save = () => {
-    const score = shown.current?.score;
-    if (!drawing || !score) return;
+    if (!drawing) return;
+    const tex = toAlphaTex(tab, chords, { title, artist }, { on: strokes, as: 'pick strokes' });
+    const score = drawing.tools.readScore(tex, tab, drawing.settings);
     const url = URL.createObjectURL(new Blob([drawing.tools.toGuitarPro(score, drawing.settings)]));
     const link = document.createElement('a');
     link.href = url;
@@ -236,8 +242,6 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
   );
 }
 
-const LOW_D = 38;
-
 const READINGS: { id: TabReading; label: string; hint: string }[] = [
   { id: 'combined', label: 'Combined', hint: 'Notes checked by two models' },
   { id: 'guitab', label: 'Guitab only', hint: 'What Guitab hears, on the strings where it hears it' },
@@ -249,6 +253,7 @@ function Legend({ tab }: { tab: TabAnalysis }) {
   const busy = useApp((s) => Object.values(s.jobs).some(isBusy));
   const { makeTab, setTabReading } = useApp.getState();
   const pale = tab.second !== null && tab.sure < tab.notes;
+  const setup = describeSetup(tab.tuning_name, tab.capo);
   const download = cleaner?.installed ? '' : ` (${Math.ceil((cleaner?.size_bytes ?? 0) / 1e6)} MB download)`;
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -258,8 +263,12 @@ function Legend({ tab }: { tab: TabAnalysis }) {
         </div>
       )}
       <p className="truncate">
-        {tab.notes} notes{tab.tuning[5] === LOW_D && ', Drop D'}
-        {tab.left_out > 0 && `, ${tab.left_out} left out`}
+        {tab.notes} notes{setup && `, ${setup}`}
+        {tab.left_out > 0 && (
+          <span title="No hand can play them in this tuning, or they lie outside every bar">
+            , {tab.left_out} left out
+          </span>
+        )}
         {pale && (
           <>
             . <span className="text-faint">Paler ones</span> are less certain

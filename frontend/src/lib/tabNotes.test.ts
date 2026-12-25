@@ -16,6 +16,7 @@ describe('tabNotes', () => {
   it('turns strings and frets into pitches, joins ties and skips rests', () => {
     const tab = {
       tuning: [64, 59, 55, 50, 45, 38], // Drop D
+      capo: 0,
       bars: [
         { number: 1, start: 0, end: 2, beats: 4, content: [column(0, note(6, 0), note(1, 3)), column(0.5), column(1, note(5, 3))] },
         { number: 2, start: 2, end: 4, beats: 4, content: [column(2, note(5, 3, true)), column(3, note(5, 3))] },
@@ -27,6 +28,7 @@ describe('tabNotes', () => {
       { time: 1, duration: 2, pitch: 48 },
       { time: 3, duration: 1, pitch: 48 },
     ]);
+    expect(tabNotes({ ...tab, capo: 2 })[0]!.pitch).toBe(40);
   });
 });
 

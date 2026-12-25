@@ -24,10 +24,11 @@ import type {
   Song,
   StemAnalysis,
   StemName,
+  StrumAnalysis,
   TabAnalysis,
   TabReading,
 } from '../types/music';
-import { api } from './api';
+import { api, type SongChange } from './api';
 
 /** The one place that chooses an audio implementation. */
 export const engine: AudioEngine = new StretchEngine();
@@ -45,6 +46,7 @@ interface Preferences {
   view: View;
   tabZoom: number;
   tabReading: TabReading;
+  showStrums: boolean;
   lastSongId: string | null;
 }
 
@@ -76,6 +78,7 @@ function readPreferences(): Preferences {
     view: 'chords',
     tabZoom: 1,
     tabReading: 'combined',
+    showStrums: true,
     lastSongId: null,
   };
   try {
@@ -106,6 +109,7 @@ interface AppState extends Preferences {
   /** Null while not separated, and when the recording has hardly any guitar. */
   guitarPeaks: Int8Array | null;
   tab: TabAnalysis | null;
+  strums: StrumAnalysis | null;
   jobs: Partial<Record<AnalysisKind, Job>>;
   mix: Mix;
   /** Stems use much memory, so they load when the mixer is first touched. */
@@ -126,7 +130,7 @@ interface AppState extends Preferences {
   /** Import a YouTube video. Tells whether it worked. */
   importLink(link: string): Promise<boolean>;
   openSong(id: string): Promise<void>;
-  updateSong(id: string, change: { title?: string; artist?: string | null }): Promise<void>;
+  updateSong(id: string, change: SongChange): Promise<void>;
   deleteSong(id: string): Promise<void>;
 
   togglePlay(): void;
@@ -155,6 +159,7 @@ interface AppState extends Preferences {
   toggleHearTab(): void;
   setTabVolume(volume: number): void;
   setTabReading(reading: TabReading): Promise<void>;
+  setShowStrums(show: boolean): void;
   setChannel(name: StemName, change: Partial<Channel>): void;
   setPreset(preset: Preset): void;
   setChordLevel(level: ChordLevel): Promise<void>;
@@ -166,6 +171,7 @@ interface AppState extends Preferences {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 let loading: AbortController | null = null;
 let noticeId = 0;
+let tabRequests = 0;
 
 export const useApp = create<AppState>()((set, get) => {
   /** Run something for the open song, ignoring the answer if another opened meanwhile. */
@@ -180,11 +186,22 @@ export const useApp = create<AppState>()((set, get) => {
     kind === 'tab' || kind === 'notes'
       ? forSong(
           async (id) => {
+            const request = ++tabRequests;
             const { steadyBeats: steady, tabReading: reading } = get();
-            return { steady, reading, tab: await api.tab(id, steady, reading) };
+            return { request, tab: await api.tab(id, steady, reading) };
           },
-          ({ steady, reading, tab }) => {
-            if (steady === get().steadyBeats && reading === get().tabReading) set({ tab });
+          ({ request, tab }) => {
+            if (request === tabRequests) set({ tab }); // after quick changes, only the last one counts
+          },
+        )
+      : kind === 'strums'
+      ? forSong(
+          async (id) => {
+            const steady = get().steadyBeats;
+            return { steady, strums: await api.strums(id, steady) };
+          },
+          ({ steady, strums }) => {
+            if (steady === get().steadyBeats) set({ strums });
           },
         )
       : kind === 'stems'
@@ -236,6 +253,8 @@ export const useApp = create<AppState>()((set, get) => {
     if (job.kind === 'beats' && get().chordLevel !== 'standard') results.push(loadResult('chords'));
     // A tab is written on the beats, and belongs to one separation.
     if (job.kind === 'beats' || job.kind === 'stems') results.push(loadResult('tab'));
+    // Strums are read in bars, with the notes of the tab.
+    if (job.kind !== 'chords' && job.kind !== 'strums') results.push(loadResult('strums'));
     void Promise.all(results).catch((e) => get().notify(message(e), 'error'));
   };
 
@@ -283,6 +302,7 @@ export const useApp = create<AppState>()((set, get) => {
     stems: null,
     guitarPeaks: null,
     tab: null,
+    strums: null,
     jobs: {},
     mix: FULL_MIX,
     mixing: 'off',
@@ -328,6 +348,7 @@ export const useApp = create<AppState>()((set, get) => {
           view,
           tabZoom,
           tabReading,
+          showStrums,
           lastSongId,
         } = state;
         const saved = JSON.stringify({
@@ -343,6 +364,7 @@ export const useApp = create<AppState>()((set, get) => {
           view,
           tabZoom,
           tabReading,
+          showStrums,
           lastSongId,
         });
         if (localStorage.getItem(PREFERENCES_KEY) !== saved) {
@@ -437,6 +459,7 @@ export const useApp = create<AppState>()((set, get) => {
         stems: null,
         guitarPeaks: null,
         tab: null,
+        strums: null,
         jobs: {},
         mix: FULL_MIX,
         mixing: 'off',
@@ -452,6 +475,7 @@ export const useApp = create<AppState>()((set, get) => {
           loadResult('chords'),
           loadResult('stems'),
           loadResult('tab'),
+          loadResult('strums'),
           refreshJobs(),
           api.open(id),
         ]);
@@ -462,11 +486,16 @@ export const useApp = create<AppState>()((set, get) => {
 
     async updateSong(id, change) {
       try {
-        const song = await api.update(id, change);
-        set({
-          songs: get().songs.map((s) => (s.id === id ? song : s)),
-          ...(get().song?.id === id && { song }),
-        });
+        const saved = await api.update(id, change);
+        // Only what changed: the answer to an earlier change may arrive after a later one.
+        const fields = Object.keys(change) as (keyof SongChange)[];
+        const changed = Object.fromEntries(fields.map((field) => [field, saved[field]]));
+        const merge = (s: Song): Song => (s.id === id ? { ...s, ...changed } : s);
+        const { song, songs } = get();
+        set({ songs: songs.map(merge), song: song && merge(song) });
+        if (get().song?.id === id && ('tuning' in change || 'capo' in change)) {
+          await Promise.all([loadResult('tab'), loadResult('strums')]);
+        }
       } catch (error) {
         get().notify(message(error), 'error');
       }
@@ -479,7 +508,8 @@ export const useApp = create<AppState>()((set, get) => {
           loading?.abort();
           await engine.load([]);
           set({ song: null, lastSongId: null, peaks: null, beats: null, chords: null });
-          set({ stems: null, guitarPeaks: null, tab: null, jobs: {}, mix: FULL_MIX, mixing: 'off' });
+          set({ stems: null, guitarPeaks: null, tab: null, strums: null });
+          set({ jobs: {}, mix: FULL_MIX, mixing: 'off' });
         }
         set({ songs: get().songs.filter((s) => s.id !== id) });
       } catch (error) {
@@ -571,13 +601,14 @@ export const useApp = create<AppState>()((set, get) => {
       }
     },
     async makeTab(separator) {
-      const { beats, health } = get();
+      const { beats, health, strums } = get();
       // The second opinion only runs if somebody accepted its licence and has the file.
       const second = health?.models.some((m) => m.kind === 'notes' && m.installed);
       const kinds: AnalysisKind[] = ['tab'];
       if (!beats) kinds.push('beats');
       if (second) kinds.push('notes');
       if (separator) kinds.push('stems');
+      if (strums) kinds.push('strums'); // they belong to the separation, like the tab
       try {
         await forSong(
           (id) => api.analyze(id, kinds, separator ? { models: { stems: separator } } : {}),
@@ -605,6 +636,7 @@ export const useApp = create<AppState>()((set, get) => {
         get().notify(message(error), 'error');
       }
     },
+    setShowStrums: (showStrums) => set({ showStrums }),
     async cancel(kind) {
       const job = get().jobs[kind];
       if (!job) return;
@@ -630,7 +662,7 @@ export const useApp = create<AppState>()((set, get) => {
     async setSteadyBeats(steadyBeats) {
       set({ steadyBeats });
       try {
-        await Promise.all([loadResult('beats'), loadResult('tab')]);
+        await Promise.all([loadResult('beats'), loadResult('tab'), loadResult('strums')]);
       } catch (error) {
         get().notify(message(error), 'error');
       }
