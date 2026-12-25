@@ -18,6 +18,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.tsbuildinfo
+/ios/**/.build/
+/ios/build/
+xcuserdata/
 
 # Local
 .DS_Store
