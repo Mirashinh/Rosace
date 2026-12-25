@@ -281,3 +281,70 @@ guitar: there the first combination scored better (F1 0.83 against 0.80).
 Missing before: the first chord of the song, struck 10 ms before the first detected beat, and an A7
 that only MuScriptor heard. The written tab played by the app: on time within 1 ms at 15 checked
 moments at 100% and 50% speed, all pitches right.
+
+## GAPS, the note detector of yt-guitar-tabs
+
+Would the method of [yt-guitar-tabs](https://github.com/AbhiramDwivedi/yt-guitar-tabs) (`6899f41`, MIT)
+give better tabs? It finds notes with the GAPS guitar checkpoint and places them on strings with its
+own search. Its cloud review was left out. Measured 2026-12-25.
+
+Three known guitars of 90 s, 3 and 8 dB below a band without guitar. A and B have the band of the
+earlier tests; C has the band of "Risk It All", with trumpets and strings. "Missing": heard by at least
+two of four models in the clean guitar, but not in the tab. "Wrong": none of the four hears it there.
+The fourth model, Basic Pitch, is only a referee. Settings were tuned on A. Both volumes are added up.
+
+| Missing / wrong notes | A | B | C | "Risk It All" |
+|---|---|---|---|---|
+| **Demucs** Guitab | 278 / 141 | 554 / 209 | 276 / 264 | 145 / 476 |
+| MuScriptor | 200 / 442 | 412 / 349 | 258 / 212 | 110 / 726 |
+| GAPS | 211 / 144 | 487 / 173 | 215 / 313 | 104 / 454 |
+| Current tab | 341 / 41 | 699 / 44 | 386 / 53 | 188 / 216 |
+| GAPS instead of Guitab | 288 / 35 | 639 / 44 | 331 / 86 | 165 / 237 |
+| Any two of the three | 212 / 62 | 442 / 85 | 223 / 150 | 96 / 377 |
+| Best rule with all three | 241 / 36 | 545 / 53 | 246 / 126 | 113 / 313 |
+| **BS-RoFormer SW** Guitab | 235 / 60 | 526 / 139 | 231 / 49 | 90 / - |
+| MuScriptor | 214 / 73 | 327 / 136 | 199 / 30 | 63 / - |
+| GAPS | 189 / 16 | 449 / 119 | 179 / 17 | 44 / - |
+| Current tab | 135 / 95 | 201 / 211 | 102 / 74 | 37 / - |
+| GAPS instead of Guitab | 160 / 56 | 234 / 204 | 157 / 40 | 38 / - |
+| Any two of the three | 190 / 7 | 374 / 54 | 178 / 9 | 39 / - |
+| Best rule with all three | 123 / 48 | 205 / 208 | 94 / 42 | 31 / - |
+
+For "Risk It All" the reference is the BS-RoFormer SW guitar itself, so "wrong" cannot be counted there.
+Best rule, Demucs: two of three, a GAPS attack of at least 0.4, and at least 0.1 if only the other two
+hear it. Best rule, BS-RoFormer SW: every note, unless GAPS hears no trace of it (below 0.005). That
+last limit was chosen after B and C had been seen, so its results there are a little flattering.
+
+- GAPS is the best single model. It still mistakes trumpets for guitar.
+- With Demucs, a fifth to two fifths fewer notes are missing, but more are wrong wherever other
+  instruments play melodies. No setting was better on both counts everywhere.
+- With BS-RoFormer SW the gain is in doubtful notes. Judged by Basic Pitch alone, which has no part in
+  any tab, 9 to 28% fewer notes are unconfirmed and the number missing is the same within 5%, except
+  on the song, where it falls from 168 to 152.
+- GAPS places attacks most evenly: the middle half of its starts lies within 8 to 13 ms, against 17 to
+  21 ms for MuScriptor. After rounding to sixteenths this makes no difference to the written rhythm.
+- One fault of the current tab: at 0:17.8 of "Risk It All" an A7 is rolled over 0.35 s. Guitab, GAPS and
+  Basic Pitch hear that; MuScriptor reports one block 0.1 s early, and the tab contains both.
+
+**Not integrated.** The bar was fewer missing and not more wrong notes everywhere, and it is not met.
+The owner can compare both by ear in `data/exports/`, "Tab test - current" and "Tab test - new" (first
+90 s: 239 and 235 notes, 220 of them the same).
+
+GAPS takes 23 s for a 204 s song, start-up included, on CPU or MPS, and gives the same notes on both.
+
+### Its fingering against ours, on the same notes
+
+| | Hand travel, frets | Leaps over 4 frets | Same pitch on another string within 6 s |
+|---|---|---|---|
+| "Risk It All", 641 notes: ours | 66 | 2 | 44 |
+| Ours without Guitab's strings | 43 | 2 | 15 |
+| Theirs | 59 | 2 | 39 |
+| "Last Christmas", 2226 notes: ours | 278 | 14 | 247 |
+| Ours without Guitab's strings | 276 | 12 | 205 |
+| Theirs | 516 | 27 | 465 |
+
+An easy fingering is not proof of the right one. Without Guitab the E minor chord of bars 1, 25, 29 and
+33 moves from the 7th fret to the 2nd: the sound of the string is then ignored. Their repository
+has 93 notes with the fingering its players wrote down, without audio. Theirs gets 27 of 57 and 36 of
+36 right; ours, without Guitab, 19 and 36. With the detector's wrong notes left in: 28 and 34 against 23
+and 17. If Guitab is ever dropped, their search is the better start.

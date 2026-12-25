@@ -54,5 +54,18 @@ one real song and slightly worse on another: see [benchmarks.md](benchmarks.md).
 
 ## Future candidates, not verified
 
-Basic Pitch, GAPS, Noise2Fret, TabCNN GuitarProFX, TART, Harkn Orchestra, Open-Fret-Tab,
+Basic Pitch, Noise2Fret, TabCNN GuitarProFX, TART, Harkn Orchestra, Open-Fret-Tab,
 GuitarTab, Music-Source-Separation-Training, CREPE. Links are in `PROJECT_SPEC.md`, 6.7.
+
+## Tried, not part of the app
+
+| | GAPS, checkpoint `12200_iterations` |
+|---|---|
+| Purpose | Notes of a guitar, without strings |
+| Code | [xavriley/piano_transcription_inference](https://github.com/xavriley/piano_transcription_inference) `7568dc7`; MIT according to `setup.py`, no licence file |
+| Weights | 99 MB, [xavriley/midi-transcription-models](https://huggingface.co/xavriley/midi-transcription-models) `b7bec65`, SHA-256 `94a7c936ec9fde83686d29007dc256274384e832739cadece39e92cee3b69a7e` |
+| Weights licence | MIT. The [GAPS training data](https://zenodo.org/records/13962272) is **CC BY-NC-SA 4.0**, and the authors rely on fair use for its recordings |
+| Verified | The file holds tensors and plain NumPy arrays only, and loads with `weights_only=True`. Same notes as the author's code, on CPU and MPS |
+| Result | Not clearly better: see [benchmarks.md](benchmarks.md) |
+
+Basic Pitch 0.4.0 (Spotify, Apache 2.0) served as an independent referee.
