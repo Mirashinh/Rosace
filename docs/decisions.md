@@ -160,7 +160,7 @@ An earlier version moved too many notes, and the next one trusted Guitab's strin
 were judged worse by the owner. The weights are choices, set by looking at one song.
 
 ### 27. Drop D is recognised, other tunings are not
-Guitab only knows standard tuning. If MuScriptor hears enough notes just below the low E, the sixth
+*Other tunings and a capo can be chosen since decision 32.* Guitab only knows standard tuning. If MuScriptor hears enough notes just below the low E, the sixth
 string is taken as D and its frets are shifted. Found on a real recording with 55 low Ds.
 
 ### 28. alphaTab draws, and exports to Guitar Pro
@@ -171,3 +171,33 @@ is MPL-2.0, its music font Bravura is OFL, and it loads only when a tab is shown
 The first tabs were checked with numbers and looked fine, while the owner preferred the raw notes in
 a listening file. A tab that cannot be heard cannot be judged. `NoteTrack` plays exactly what is on
 the page with a plucked string sound, planned on the audio clock like the metronome.
+
+### 30. Strokes are only shown where the guitar is strummed
+Klangio's model learned from strumming alone. On picked notes it reports a down stroke nearly every
+time, with ordinary scores, so its own output cannot tell the two apart. The notes of the tab can: a
+strum sounds most strings, a pick one or two. A down stroke counts as full with 4 notes, an up stroke
+with 3. Bars count as strummed if 60% of their strokes are full, and a passage needs 6 of them.
+
+These limits are choices, made after looking at two songs. Four strings plucked together look like a
+strum to this rule, and a strum of which the tab misses most notes is not shown.
+
+### 31. Strumming runs on request, and says that it guesses
+None of the three songs here is a strumming song, so it is not part of making a tab. Tests with known
+strokes ([benchmarks](benchmarks.md)) show that the direction is partly inferred from the rhythm, and
+that on a Demucs guitar about one direction in four is reversed. The model's scores do not reveal
+which: they are as high for the wrong ones. A dot marks a stroke whose two scores are close, and the
+panel says the rest in words.
+
+Arrows show how the hand moves, as in chord books. Guitar Pro files get its own pick stroke signs.
+
+### 32. Tuning and capo belong to the song
+They are facts about a recording, so they are stored with it and not in the browser. "Automatic" is
+the default and gives exactly the tabs of before. Frets are counted from the capo; chord names stay as
+they sound, and the suggested shape names what the fingers hold ("G shape").
+
+Guitab only knows standard tuning. It is asked about the pitch on each string. On a lowered string some
+pitches lie below what it knows, and it cannot have an opinion about them. Those positions count as
+much as its best other one, or the open strings of a lowered guitar would never be used.
+
+There are no chord shapes for open tunings: our table only has standard ones, and a wrong shape is worse
+than none. Tunings that raise a string, and changes within a song, are not covered.

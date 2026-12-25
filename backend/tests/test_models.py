@@ -10,10 +10,12 @@ import pytest
 import signals
 import soundfile as sf
 
+from guitar_ai.analysis.strums import find_strokes, read_strums
 from guitar_ai.analysis.tab import combine
 from guitar_ai.config import PROJECT_ROOT
 from guitar_ai.models.registry import DEFAULT_MODEL, MODELS, create_adapter
 from guitar_ai.models.weights import is_installed
+from guitar_ai.schemas import Measure
 
 pytestmark = pytest.mark.model
 
@@ -128,3 +130,37 @@ def test_plucked_notes_are_found_on_time(tmp_path, kind):
         any((p == q or kind == "notes") and abs(t - u) < 0.05 for q, u in found) for p, t in scale
     ]
     assert sum(hits) >= 7, found
+
+
+def test_strokes_are_told_apart_but_picking_is_not(tmp_path):
+    """Known strums: low strings first going down, high strings first going up.
+
+    The hand goes down on each beat and up between them, as usual. On synthetic strums without
+    such a pattern the model is right about half the time: it partly guesses from the rhythm.
+    """
+    spec = MODELS[DEFAULT_MODEL["strums"]]
+    if not is_installed(spec, PROJECT_ROOT / "weights"):
+        pytest.skip(f"{spec.id} weights are not downloaded")
+    chord = [43, 47, 50, 55, 59, 67]
+    strums = [(1 + 0.25 * i, "up" if i % 2 else "down") for i in range(16)]
+    picks = [(7 + 0.3 * i, chord[i % 6]) for i in range(16)]
+    notes = [(p, time) for time, p in picks]
+    for time, way in strums:
+        strings = chord if way == "down" else chord[::-1][:4]
+        notes += [(p, time + 0.015 * i) for i, p in enumerate(strings)]
+    path = signals.write(tmp_path / "strums.wav", signals.plucks(notes, 13) * 0.3)
+    adapter = create_adapter(spec)
+    adapter.load(PROJECT_ROOT / "weights" / spec.weights.filename, spec.device)
+    found = find_strokes(adapter.predict(path, lambda *_: None))
+    near = [min(found, key=lambda s: abs(s.time - time)) for time, _ in strums]
+    assert all(abs(s.time - time) < 0.05 for s, (time, _) in zip(near, strums, strict=True))
+    right = sum(s.direction == way for s, (_, way) in zip(near, strums, strict=True))
+    assert right >= 14, near
+    # It reports the picked notes too. Only the number of strings gives them away.
+    assert sum(s.time > 6.8 for s in found) >= 12
+    bars = [
+        Measure(number=1, start=0.9, end=6.6, beats=4),
+        Measure(number=2, start=6.6, end=13, beats=4),
+    ]
+    reading = read_strums(found, [time for _, time in notes], bars)
+    assert [p.first_bar for p in reading.passages] == [1]

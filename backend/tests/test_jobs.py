@@ -19,7 +19,7 @@ FAKE_OK = """
 import json, sys, numpy as np
 from pathlib import Path
 from guitar_ai.analysis.store import save_raw
-from guitar_ai.models.base import RawBeats, RawChords, RawNotes, RawStems, RawTab
+from guitar_ai.models.base import RawBeats, RawChords, RawNotes, RawStems, RawStrums, RawTab
 request = json.loads(sys.stdin.readline())
 with open(Path(request["weights_dir"]) / "calls.txt", "a") as log:
     log.write(request["model_id"] + "\\n")
@@ -31,6 +31,9 @@ if "guitab" in request["model_id"]:
     raw = RawTab(frets, onsets, 86.13)
 elif "muscriptor" in request["model_id"]:
     raw = RawNotes(np.array([48]), np.array([0.5]), np.array([0.7]))
+elif "klangio" in request["model_id"]:
+    assert request["audio"].endswith("guitar.flac")
+    raw = RawStrums(np.zeros((300, 3), "f4"), 100)
 elif "demucs" in request["model_id"] or "roformer" in request["model_id"]:
     names = ["vocals", "guitar", "bass", "drums", "piano", "other"]
     raw = RawStems(44100, {n: np.full((3 * 44100, 1), 0.01, "f4") for n in names})
@@ -199,6 +202,56 @@ def test_a_tab_belongs_to_the_separation_it_was_made_from(
     analyze(client, song, kinds=["stems"], models={"stems": demucs})
     assert tab() == first
     assert ran() == [demucs, guitab, muscriptor, roformer, guitab]
+
+
+def test_strums_bring_what_they_are_read_with(client, settings, add_song, use_worker, wait_for):
+    use_worker(FAKE_OK)
+    song = add_song()
+    url = f"/api/songs/{song['id']}"
+    kinds = ("beats", "stems", "tab", "strums")
+    analyze(client, song, kinds=["strums"])
+    wait_for(song["id"], "done")
+    assert calls(settings) == [DEFAULT_MODEL[kind] for kind in kinds]
+    strums = client.get(f"{url}/strums").json()
+    assert (strums["strokes"], strums["clean"]) == ([], False)
+    analyze(client, song, kinds=["strums"], force=True)  # only the model itself runs again
+    wait_for(song["id"], "done")
+    assert len(calls(settings)) == 5
+    # Strokes belong to the guitar they were heard in.
+    analyze(client, song, kinds=["stems"], models={"stems": "bs-roformer-sw"})
+    wait_for(song["id"], "done")
+    assert client.get(f"{url}/strums").json() is None
+
+
+def test_tuning_and_capo_belong_to_the_song_and_never_run_a_model(
+    client, settings, add_song, use_worker, wait_for
+):
+    use_worker(FAKE_OK)
+    song = add_song()
+    url = f"/api/songs/{song['id']}"
+    assert (song["tuning"], song["capo"]) == ("auto", 0)
+    analyze(client, song, kinds=["tab", "beats"])
+    wait_for(song["id"], "done")
+    ran = calls(settings)
+
+    def tab(on=client):
+        found = on.get(f"{url}/tab").json()
+        [note] = [n for bar in found["bars"] for b in bar["content"] for n in b["notes"]][:1]
+        return found["tuning_name"], found["capo"], note["string"], note["fret"]
+
+    assert tab() == ("standard", 0, 5, 3)  # the C on the A string
+    assert client.patch(url, json={"capo": 2}).json()["capo"] == 2
+    assert tab() == ("standard", 2, 5, 1)
+    client.patch(url, json={"tuning": "open_g"})
+    assert tab() == ("open_g", 2, 5, 3)
+    assert client.patch(url, json={"title": "New name"}).json()["tuning"] == "open_g"
+    for wrong in ({"capo": 10}, {"capo": -1}, {"tuning": "banjo"}):
+        assert client.patch(url, json=wrong).status_code == 422
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as restarted:
+        assert tab(restarted) == ("open_g", 2, 5, 3)
+    client.patch(url, json={"tuning": "auto", "capo": 0})
+    assert tab() == ("standard", 0, 5, 3)
+    assert calls(settings) == ran
 
 
 def test_no_guitar_no_tab(client, add_song, use_worker, wait_for):

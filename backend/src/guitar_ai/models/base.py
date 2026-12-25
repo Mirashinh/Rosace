@@ -19,7 +19,8 @@ from typing import Literal, Protocol
 import numpy as np
 
 # "tab": strings and frets. "notes": a second opinion on the guitar, pitches only.
-AnalysisKind = Literal["beats", "chords", "stems", "tab", "notes"]
+# "strums": down and up strokes.
+AnalysisKind = Literal["beats", "chords", "stems", "tab", "notes", "strums"]
 StemName = Literal["vocals", "guitar", "bass", "drums", "piano", "other"]
 
 # Called with (stage, fraction). Fraction is None when it cannot be measured.
@@ -107,6 +108,15 @@ class RawNotes:
     extras: dict[str, np.ndarray] = field(default_factory=dict)
 
 
+@dataclass
+class RawStrums:
+    """Per-frame scores that peak where a hand strums, one column per kind of stroke."""
+
+    scores: np.ndarray  # (frames, 3): down, up, other (muted)
+    frames_per_second: float
+    extras: dict[str, np.ndarray] = field(default_factory=dict)
+
+
 class BeatTracker(Protocol):
     def load(self, weights: Path, device: str) -> None: ...
     def predict(self, audio: Path, progress: ProgressFn) -> RawBeats: ...
@@ -130,6 +140,11 @@ class TabTranscriber(Protocol):
 class NoteTranscriber(Protocol):
     def load(self, weights: Path, device: str) -> None: ...
     def predict(self, audio: Path, progress: ProgressFn) -> RawNotes: ...
+
+
+class StrumRecognizer(Protocol):
+    def load(self, weights: Path, device: str) -> None: ...
+    def predict(self, audio: Path, progress: ProgressFn) -> RawStrums: ...
 
 
 def load_mono(path: Path, sample_rate: int) -> np.ndarray:

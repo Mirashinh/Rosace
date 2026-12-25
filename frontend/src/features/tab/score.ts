@@ -25,6 +25,7 @@ export function makeSettings(): alphaTab.Settings {
     alphaTab.NotationElement.GuitarTuning,
     alphaTab.NotationElement.TrackNames,
     alphaTab.NotationElement.ChordDiagrams,
+    alphaTab.NotationElement.EffectCapo, // said above the tab
     alphaTab.NotationElement.EffectTempo,
     alphaTab.NotationElement.EffectDynamics,
     alphaTab.NotationElement.BarNumber, // drawn by us, to match the chord grid

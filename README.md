@@ -35,11 +35,16 @@ models; after that, everything except YouTube links works offline.
 - Press **Separate** to split a recording into guitar, vocals, bass, drums, piano and the rest.
   Then hear the guitar alone, or play along without it. All guitars stay together: lead and
   rhythm are not separated. Traces of other instruments remain, most of all in the piano.
+- **Tuning** and **capo** can be set for each song in the panel on the right, and the tab, the
+  chord shapes and the Guitar Pro file follow at once. Automatic only tells standard and Drop D apart.
+- **Strumming** finds down and up strokes (135 MB download, about 20 s per song). They appear in the
+  chord grid and above the tab, only where the guitar is strummed rather than picked. A dot means that
+  the direction is unclear. Check them by ear: the model partly guesses directions from the rhythm.
 - **Tabs** shows strings and frets, **Both** shows them under the chord grid. Press **Make a better
   tab** (about half the song's length) or **Make a quick tab**. Click a note to go there, drag across
   bars to loop, and save the result for Guitar Pro. A tab is a first draft to correct by ear. Paler
   notes are less certain. **T** plays the written tab with the song, or alone if you mute the song
-  with **M**, and **Guitab only** shows the tab without the second opinion. Standard and Drop D tuning only.
+  with **M**, and **Guitab only** shows the tab without the second opinion.
 - Settings lists all keyboard shortcuts.
 
 Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. The
@@ -75,6 +80,6 @@ uv lock --project backend --upgrade-package yt-dlp
 
 ## Licences
 
-Beat This! and ChordMini come from MIT-licensed repositories. The code of Demucs is MIT, but its
-author believes the weights are for non-commercial use only. Guitab and MuScriptor have
-non-commercial weights, and the licence of BS-RoFormer SW is unknown; see the [registry](docs/model_registry.md).
+Beat This! and ChordMini come from MIT-licensed repositories, Klangio's strumming model from an
+Apache 2.0 one. The code of Demucs is MIT, but its author believes the weights are for
+non-commercial use only. Guitab and MuScriptor have non-commercial weights, and the licence of BS-RoFormer SW is unknown; see the [registry](docs/model_registry.md).

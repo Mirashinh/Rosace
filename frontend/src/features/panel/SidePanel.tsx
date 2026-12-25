@@ -2,8 +2,9 @@ import { ChevronDown, Metronome as MetronomeIcon, RotateCcw, X } from 'lucide-re
 import type { ReactNode } from 'react';
 import { Button, Fader, IconButton, Meter, SectionTitle } from '../../lib/ui';
 import { gainOf, isAbsent, presetOf, type Preset } from '../../lib/mixer';
+import { HIGHEST_CAPO, TUNINGS } from '../../lib/tunings';
 import { isBusy, useApp } from '../../services/store';
-import type { AnalysisKind, ModelRun, StemName } from '../../types/music';
+import type { AnalysisKind, ModelRun, StemName, TuningChoice } from '../../types/music';
 
 export function SidePanel() {
   return (
@@ -17,13 +18,14 @@ export function SidePanel() {
         <Module kind="chords" title="Chords" />
         <Module kind="stems" title="Instruments" />
         <TabModule />
+        <Module kind="strums" title="Strumming" />
       </section>
       <Mixer />
     </aside>
   );
 }
 
-function Module({ kind, title }: { kind: 'beats' | 'chords' | 'stems'; title: string }) {
+function Module({ kind, title }: { kind: 'beats' | 'chords' | 'stems' | 'strums'; title: string }) {
   const job = useApp((s) => s.jobs[kind]);
   const run = useApp((s) => s[kind]?.run ?? null);
   const model = useApp((s) => s.health?.models.find((m) => m.kind === kind));
@@ -82,6 +84,7 @@ function Module({ kind, title }: { kind: 'beats' | 'chords' | 'stems'; title: st
         </p>
       )}
       {run && kind === 'beats' && <BeatReading />}
+      {run && kind === 'strums' && <StrumReading />}
       {!busy && run && <Cost run={run} />}
     </div>
   );
@@ -126,6 +129,7 @@ function TabModule() {
           ? `${tab.run.model_name}${tab.second ? `, checked by ${tab.second.model_name}` : ''}, on the guitar from ${tab.separator}`
           : 'Guitab E25'}
       </p>
+      <GuitarSetup />
       {running && (
         <div className="pt-2.5">
           <Meter value={running.status === 'queued' ? 0 : running.progress} />
@@ -173,18 +177,129 @@ function ModelChoice({ kind, title, run }: { kind: AnalysisKind; title: string; 
 
   const selected = isBusy(job) ? job!.model_id : run.model_id;
   return (
-    <div className="relative my-1">
+    <Select
+      className="my-1"
+      label={`${title} model for this song`}
+      hint={choices.find((m) => m.id === selected)?.description}
+      value={selected}
+      disabled={isBusy(job)}
+      onChange={(id) => void chooseModel(kind, id)}
+      options={choices.map((m) => ({
+        value: m.id,
+        label: m.installed ? m.name : `${m.name} (${Math.ceil(m.size_bytes / 1e6)} MB download)`,
+      }))}
+    />
+  );
+}
+
+/** Belongs to the song, because it depends on the guitar in the recording. */
+function GuitarSetup() {
+  const song = useApp((s) => s.song);
+  const found = useApp((s) => s.tab?.tuning_name);
+  const { updateSong } = useApp.getState();
+  if (!song) return null;
+  const automatic = song.tuning === 'auto' && found ? `Auto: ${TUNINGS[found]}` : 'Automatic';
+  return (
+    <div className="grid grid-cols-[1fr_84px] gap-1.5 pt-1.5">
+      <Select
+        label="Tuning for this song"
+        hint="How the guitar in the recording is tuned. Automatic only tells standard and Drop D apart."
+        value={song.tuning}
+        onChange={(tuning) => void updateSong(song.id, { tuning: tuning as TuningChoice })}
+        options={[
+          { value: 'auto', label: automatic },
+          ...Object.entries(TUNINGS).map(([value, label]) => ({ value, label })),
+        ]}
+      />
+      <Select
+        label="Capo for this song"
+        hint="Frets in the tab are counted from the capo. Chord names stay as they sound."
+        value={String(song.capo)}
+        onChange={(capo) => void updateSong(song.id, { capo: Number(capo) })}
+        options={Array.from({ length: HIGHEST_CAPO + 1 }, (_, fret) => ({
+          value: String(fret),
+          label: fret ? `Capo ${fret}` : 'No capo',
+        }))}
+      />
+    </div>
+  );
+}
+
+const SHOWN: Option[] = [
+  { value: true, label: 'Show strokes', hint: 'In the chord grid and above the tab' },
+  { value: false, label: 'Hide', hint: 'The result is kept' },
+];
+const LISTED = 8;
+
+function StrumReading() {
+  const strums = useApp((s) => s.strums!);
+  const show = useApp((s) => s.showStrums);
+  const absent = useApp((s) => s.stems !== null && isAbsent(s.stems.levels.guitar));
+  const { setShowStrums, seek } = useApp.getState();
+  if (strums.passages.length === 0) {
+    return (
+      <p className="pt-1 text-[12px] leading-snug text-muted">
+        {absent || strums.bars === 0
+          ? 'Almost no guitar was found in this recording, so there is nothing to show.'
+          : strums.clean
+            ? 'This guitar is picked rather than strummed, so no strokes are shown.'
+            : 'No strumming was found, but some may be missing: this guitar still contains other instruments.'}
+      </p>
+    );
+  }
+  const more = strums.passages.length - LISTED;
+  return (
+    <div className="flex flex-col gap-1.5 pt-1.5 text-[12px] leading-snug">
+      <Choice label="Strokes" options={SHOWN} value={show} onChange={setShowStrums} />
+      <p className="text-muted">
+        {strums.strummed_bars < strums.bars / 2 && 'Mostly picked. '}
+        Strummed in {strums.strummed_bars === 1 ? 'bar' : 'bars'}{' '}
+        {strums.passages.slice(0, LISTED).map((p, i) => (
+          <span key={p.start}>
+            {i > 0 && ', '}
+            <button
+              type="button"
+              aria-label={`Go to bar ${p.first_bar}`}
+              onClick={() => seek(p.start)}
+              className="tabular text-ink underline decoration-line underline-offset-2 hover:decoration-muted"
+            >
+              {p.first_bar === p.last_bar ? p.first_bar : `${p.first_bar}–${p.last_bar}`}
+            </button>
+          </span>
+        ))}
+        {more > 0 && ` and ${more} more`}
+      </p>
+      <p className="text-faint">
+        {strums.clean
+          ? 'Check the directions by ear: the model partly guesses them from the rhythm.'
+          : 'Expect wrong directions: this guitar still contains other instruments. In a test, one in four was reversed.'}
+      </p>
+    </div>
+  );
+}
+
+function Select(props: {
+  label: string;
+  hint?: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`relative min-w-0 ${props.className ?? ''}`}>
       <select
-        aria-label={`${title} model for this song`}
-        title={choices.find((m) => m.id === selected)?.description}
-        value={selected}
-        disabled={isBusy(job)}
-        onChange={(event) => void chooseModel(kind, event.target.value)}
-        className="h-7 w-full appearance-none rounded-control bg-raised pr-7 pl-2.5 text-[12px] text-ink transition-colors enabled:hover:bg-hover disabled:opacity-60"
+        aria-label={props.label}
+        title={props.hint}
+        value={props.value}
+        disabled={props.disabled}
+        onChange={(event) => props.onChange(event.target.value)}
+        className="h-7 w-full appearance-none rounded-control bg-raised pr-6 pl-2 text-[12px] text-ellipsis text-ink transition-colors enabled:hover:bg-hover disabled:opacity-60"
       >
-        {choices.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.installed ? m.name : `${m.name} (${Math.ceil(m.size_bytes / 1e6)} MB download)`}
+        {props.options.map(({ value, label }) => (
+          <option key={value} value={value}>
+            {label}
           </option>
         ))}
       </select>

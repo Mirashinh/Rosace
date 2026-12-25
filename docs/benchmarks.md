@@ -348,3 +348,62 @@ An easy fingering is not proof of the right one. Without Guitab the E minor chor
 has 93 notes with the fingering its players wrote down, without audio. Theirs gets 27 of 57 and 36 of
 36 right; ours, without Guitab, 19 and 36. With the detector's wrong notes left in: 28 and 34 against 23
 and 17. If Guitab is ever dropped, their search is the better start.
+
+## Strumming with Klangio
+
+**Same as the original.** On 47 s of the "Risk It All" guitar, the reduced network and the original code
+give identical stroke scores. All 927 strokes that the original finds in "Last Christmas" are found
+here at the same time; 16 pairs of a down and an up within 50 ms are joined.
+
+**Time.** On the CPU 12 s for 204 s and 21 s for 361 s, plus 0.4 s to load and 1.4 GB of memory. MPS is
+slower (18 s and 32 s).
+
+**Known strokes.** Synthetic strings at 0.3 s intervals, 70 strokes, struck 8 to 30 ms apart. "Right"
+is the share of the strokes found with the right direction:
+
+| Pattern | Found | Right |
+|---|---|---|
+| Down and up in turn, starting with either | 90 to 100% | 100% in 10 of 12 cases, 67% and 76% in the slowest strums |
+| Random directions | 80 to 99% | 44 to 66% |
+| Only down | 87 to 99% | 52 to 69% |
+| Only up | 70 to 100% | 0 to 51% |
+| Picked single notes | 99%, as strokes | not strokes at all |
+
+So the model expects the usual alternation. Synthetic strings are not a guitar, and it may do better on
+a real one; that is not measured here.
+
+**What separation costs.** 120 s of the solo guitar of "Last Christmas" mixed with a band without
+guitar. The reference is what the model hears in the clean guitar, not the truth. Strummed bars only,
+103 strokes:
+
+| | Found | Not invented | Direction reversed |
+|---|---|---|---|
+| Full mix, guitar 8 dB below the band | 60% | 55% | 34% |
+| Demucs, 8 dB / 3 dB below | 82 / 88% | 88 / 93% | 25 / 24% |
+| BS-RoFormer SW, 8 dB / 3 dB below | 83 / 86% | 95 / 95% | 14 / 10% |
+
+On the Demucs guitar, reversed strokes score as high as the others: 72% agree overall, and between 65
+and 82% in every range of scores. A threshold would not help.
+
+**On the three songs:**
+
+| | Strokes reported | Shown | Bars that count as strummed |
+|---|---|---|---|
+| Last Christmas (solo guitar) | 911 | 89 | 13 of 122: 45, 61, 77-78, 85-87, 93-94, 96, 101-103 |
+| Risk It All, BS-RoFormer SW | 282 | 17 | 3 of 63: 39-40, 47 |
+| Risk It All, Demucs | 403 | 0 | none: the tab misses the chords of bar 47 |
+| That's What I Like (no guitar) | 1 | 0 | none |
+
+In the strummed bars of "Last Christmas" 43 of 46 strokes on a beat go down, and 32 of 41 between beats
+go up. The model does not know the beats, so this is a good sign, but the expected alternation would
+look the same. Bar 47 of "Risk It All" is six down strokes in eighths and then down, up, down, up.
+Bars 39 and 40 hold a few separate chords, which may just as well be plucked. **Nobody has checked any
+of this by ear or by watching a hand.**
+
+## Tuning and capo
+
+The automatic tabs of both guitar songs are identical to those before this change, with both readings
+and both ways to read the beats. Changing the tuning recomputes a 361 s tab in 0.2 s. "Half step down"
+with a capo on fret 1 gives the same tab of "Risk It All" as standard tuning, as it should. A Guitar Pro
+file saved from the app and read back has the tuning, the capo, the strokes and the right pitches. No
+recording in another tuning than standard or Drop D was available.

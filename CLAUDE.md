@@ -7,7 +7,8 @@ understand the engineering: explain significant decisions in plain language.
 Full specification: [PROJECT_SPEC.md](PROJECT_SPEC.md). Read the relevant section
 when needed; do not load all of it every session. Progress: [ROADMAP.md](ROADMAP.md).
 
-**Current state:** Milestones 0-4 done (player, video, beats, chords, stems, tabs). Next: Milestone 5.
+**Current state:** Milestones 0-5 done (player, video, beats, chords, stems, tabs, strumming, tunings).
+Next: Milestone 6.
 
 ## Commands
 
@@ -39,9 +40,11 @@ the real library is never touched.
   that file. Never feed a model the original file: MP3 decoders disagree about padding.
 - **Time is seconds in the canonical file** everywhere. Never frames, ticks or MIDI.
 - **Raw predictions are never modified.** Chord levels, measures and tempo are pure functions
-  over stored raw output (`analysis/chords.py`, `measures.py`, `tab.py`).
-- **A tab belongs to one separation.** Models with `listens_to="guitar"` read the guitar stem and
-  have its key as upstream; changing separator swaps or hides the tab (`analysis/jobs.py`).
+  over stored raw output (`analysis/chords.py`, `measures.py`, `tab.py`, `strums.py`).
+- **A tab and strums belong to one separation.** Models with `listens_to="guitar"` read the guitar stem and
+  have its key as upstream; changing separator swaps or hides them (`analysis/jobs.py`).
+- **Tuning and capo belong to the song** (SQLite). They never run a model. Frets count from the capo.
+- **Database changes need a migration** in `db.py`: existing libraries must open unchanged.
 - **alphaTab only draws.** It gets alphaTex (`lib/alphatex.ts`); its player stays disabled.
 - **Models run in a subprocess**, one at a time (`analysis/worker.py`).
 - **Cache keys** cover audio, model, versions, checkpoint, device, config and upstream
@@ -86,4 +89,5 @@ the real library is never touched.
   `outputTime`; its own `inputTime` includes latency, so we compute position ourselves.
 - librosa stays below 1.0 while the project targets Python 3.11.
 - The app process must not import PyTorch. `models/guitab/vendor/notes.py` is NumPy only.
+- Klangio reports down strokes for picked notes, with normal scores. Never show it without `strums.py`.
 - MuScriptor's weights are gated: never fetch them from a mirror. The user downloads them.

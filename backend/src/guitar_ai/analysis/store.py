@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -17,13 +18,26 @@ import soundfile as sf
 from ..audio import compute_peaks
 from ..config import Settings
 from ..db import Database
-from ..models.base import AnalysisKind, ModelSpec, RawBeats, RawChords, RawNotes, RawStems, RawTab
+from ..models.base import (
+    AnalysisKind,
+    ModelSpec,
+    RawBeats,
+    RawChords,
+    RawNotes,
+    RawStems,
+    RawStrums,
+    RawTab,
+)
 from ..schemas import (
     BeatAnalysis,
     ChordAnalysis,
     ChordLevel,
+    Measure,
     ModelRun,
+    Song,
     StemAnalysis,
+    Stroke,
+    StrumAnalysis,
     TabAnalysis,
     TabReading,
     TempoSection,
@@ -31,7 +45,8 @@ from ..schemas import (
 from .chords import build_chords, count_raw
 from .measures import build_beats, build_measures, build_tempo, estimate_meter
 from .steady import SteadyBeats, steady_beats
-from .tab import build_tab
+from .strums import find_strokes, read_strums
+from .tab import build_tab, combine, find_neck
 from .tempo_map import even_pulse
 
 DECODER_VERSION = 1  # bump if audio.decode() ever changes its output
@@ -52,7 +67,7 @@ def cache_key(spec: ModelSpec, source_hash: str, upstream: tuple[str, ...] = ())
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
-Raw = RawBeats | RawChords | RawStems | RawTab | RawNotes
+Raw = RawBeats | RawChords | RawStems | RawTab | RawNotes | RawStrums
 
 
 def save_raw(folder: Path, raw: Raw, audio: Path) -> None:
@@ -72,6 +87,8 @@ def save_raw(folder: Path, raw: Raw, audio: Path) -> None:
         }
     elif isinstance(raw, RawNotes):
         arrays = {"pitch": raw.pitch, "onset": raw.onset, "offset": raw.offset}
+    elif isinstance(raw, RawStrums):
+        arrays = {"scores": raw.scores, "frames_per_second": np.array(raw.frames_per_second)}
     else:
         arrays = {
             "scores": raw.scores,
@@ -123,6 +140,7 @@ RESULT_FILE: dict[AnalysisKind, str] = {
     "stems": "rest.flac",
     "tab": "raw.npz",
     "notes": "raw.npz",
+    "strums": "raw.npz",
 }
 
 
@@ -133,6 +151,16 @@ def _steady(raw: dict[str, np.ndarray]) -> SteadyBeats:
         raw.get("beat_confidence"),
         raw.get("extra_downbeat_logits"),
     )
+
+
+@dataclass(frozen=True)
+class _Heard:
+    tab: RawTab
+    run: ModelRun
+    notes: RawNotes | None
+    second: ModelRun | None  # who heard the notes
+    separator: str
+    clean: bool
 
 
 class AnalysisStore:
@@ -242,36 +270,47 @@ class AnalysisStore:
             run=run,
         )
 
-    def tab(
-        self,
-        song_id: str,
-        duration: float,
-        steady: bool = True,
-        reading: TabReading = "combined",
-    ) -> TabAnalysis | None:
-        found, tracked = self._active(song_id, "tab"), self._active(song_id, "beats")
-        stems = self._active_row(song_id, "stems")
-        if not (found and tracked and stems):
+    def _heard(self, song_id: str) -> _Heard | None:
+        """Everything the models heard of the guitar, or None if Guitab or the stems are missing."""
+        found, stems = self._active(song_id, "tab"), self._active_row(song_id, "stems")
+        if not (found and stems):
             return None
         run, raw = found
         checked = self._active(song_id, "notes")
-        second = checked if reading == "combined" else None
         separator = ModelRun.model_validate_json(stems["info"])
-        view = (
-            _steady(tracked[1])
-            if steady
-            else SteadyBeats(tracked[1]["beats"], tracked[1]["downbeats"], None)
-        )
-        measures = build_measures(build_beats(view.beats, view.downbeats, None), duration)
-        notes = None
-        if second:
-            notes = RawNotes(*(second[1][name] for name in ("pitch", "onset", "offset")))
-        tab = build_tab(
-            RawTab(raw["frets"], raw["onsets"], float(raw["frames_per_second"])),
-            notes,
-            measures,
-            np.asarray(view.beats),
+        return _Heard(
+            tab=RawTab(raw["frets"], raw["onsets"], float(raw["frames_per_second"])),
+            run=run,
+            notes=checked
+            and RawNotes(*(checked[1][name] for name in ("pitch", "onset", "offset"))),
+            second=checked and checked[0],
+            separator=separator.model_name,
             clean=separator.model_id in CLEAN_GUITAR,
+        )
+
+    def _grid(self, song: Song, steady: bool) -> tuple[list[Measure], np.ndarray] | None:
+        """Bars and beats to write music on."""
+        if not (tracked := self._active(song.id, "beats")):
+            return None
+        raw = tracked[1]
+        view = _steady(raw) if steady else SteadyBeats(raw["beats"], raw["downbeats"], None)
+        beats = build_beats(view.beats, view.downbeats, None)
+        return build_measures(beats, song.duration), np.asarray(view.beats)
+
+    def tab(
+        self, song: Song, steady: bool = True, reading: TabReading = "combined"
+    ) -> TabAnalysis | None:
+        heard, grid = self._heard(song.id), self._grid(song, steady)
+        if not (heard and grid):
+            return None
+        both = reading == "combined"
+        tab = build_tab(
+            heard.tab,
+            heard.notes if both else None,
+            *grid,
+            clean=heard.clean,
+            tuning=song.tuning,
+            capo=song.capo,
         )
         return TabAnalysis(
             reading=reading,
@@ -279,11 +318,37 @@ class AnalysisStore:
             notes=tab.notes,
             sure=tab.sure,
             left_out=tab.left_out,
-            tuning=[tab.tuning[string] for string in range(1, 7)],
+            tuning=[tab.neck.tuned(string) for string in range(1, 7)],
+            tuning_name=tab.neck.name,
+            capo=tab.neck.capo,
+            run=heard.run,
+            second=heard.second if both else None,
+            has_second=heard.second is not None,
+            separator=heard.separator,
+        )
+
+    def strums(self, song: Song, steady: bool = True) -> StrumAnalysis | None:
+        found, heard, grid = (
+            self._active(song.id, "strums"),
+            self._heard(song.id),
+            self._grid(song, steady),
+        )
+        if not (found and heard and grid):
+            return None
+        run, raw = found
+        strokes = find_strokes(RawStrums(raw["scores"], float(raw["frames_per_second"])))
+        neck = find_neck(heard.notes, song.tuning, song.capo)
+        notes = combine(heard.tab, heard.notes, neck, heard.clean)
+        reading = read_strums(strokes, [note.onset for note in notes], grid[0])
+        return StrumAnalysis(
+            strokes=[
+                Stroke(time=s.time, direction=s.direction, score=s.score) for s in reading.strokes
+            ],
+            passages=reading.passages,
+            strummed_bars=reading.strummed_bars,
+            bars=reading.bars,
+            clean=heard.clean,
             run=run,
-            second=second[0] if second else None,
-            has_second=checked is not None,
-            separator=separator.model_name,
         )
 
     def chords(self, song_id: str, level: ChordLevel) -> ChordAnalysis | None:

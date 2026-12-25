@@ -1,7 +1,8 @@
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
-import type { ChordEvent, ModelRun, TabAnalysis, TabBeat } from '../types/music';
+import type { ChordEvent, ModelRun, Stroke, TabAnalysis, TabBeat } from '../types/music';
 import { toAlphaTex } from './alphatex';
+import { strokesOnTab } from './strokes';
 
 const beat = (start: number, value: number, notes: [number, number][] = [], more = {}): TabBeat => ({
   start,
@@ -34,6 +35,8 @@ const tab: TabAnalysis = {
   sure: 6,
   left_out: 0,
   tuning: [64, 59, 55, 50, 45, 38],
+  tuning_name: 'drop_d',
+  capo: 2,
   run: {} as ModelRun,
   second: null,
   has_second: false,
@@ -77,9 +80,32 @@ describe('toAlphaTex', () => {
     expect(score.masterBars[1]!.timeSignatureNumerator).toBe(3);
   });
 
-  it('passes the tuning on', () => {
-    const { tunings } = score.tracks[0]!.staves[0]!.stringTuning;
-    expect(tunings).toEqual([64, 59, 55, 50, 45, 38]);
+  it('passes the tuning and the capo on, also to Guitar Pro', () => {
+    const settings = new alphaTab.Settings();
+    const file = new alphaTab.exporter.Gp7Exporter().export(score, settings);
+    for (const read of [score, alphaTab.importer.ScoreLoader.loadScoreFromBytes(file, settings)]) {
+      const staff = read.tracks[0]!.staves[0]!;
+      expect(staff.stringTuning.tunings).toEqual([64, 59, 55, 50, 45, 38]);
+      expect(staff.capo).toBe(2);
+      // An open string sounds two frets higher.
+      expect(staff.bars[1]!.voices[0]!.beats[1]!.notes[0]!.realValue).toBe(52);
+    }
+  });
+
+  it('writes strokes as arrows on the screen and as pick strokes for Guitar Pro', () => {
+    const stroke = (time: number, direction: Stroke['direction']): Stroke => ({ time, direction, score: 0.7 });
+    const on = strokesOnTab(tab, [
+      stroke(0.03, 'down'),
+      stroke(0.48, 'up'),
+      stroke(0.66, null),
+      stroke(1.5, 'down'), // no notes nearby
+    ]);
+    const marks = (as: 'arrows' | 'pick strokes') =>
+      read(toAlphaTex(tab, [chord(0, 'E', 'min')], about, { on, as }))
+        .tracks[0]!.staves[0]!.bars[0]!.voices[0]!.beats.map((b) => b.text ?? b.pickStroke);
+    expect(marks('arrows')).toEqual(['↓', 0, '↑', '•', 0, 0]);
+    const { Down, Up, None } = alphaTab.model.PickStroke;
+    expect(marks('pick strokes')).toEqual([Down, None, Up, None, None, None]);
   });
 
   it('puts chords above the nearest column', () => {

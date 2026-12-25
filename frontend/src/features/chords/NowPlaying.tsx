@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useActiveIndex } from '../../audio/usePosition';
-import { suggestVoicing } from '../../lib/chords';
+import { shapeFor } from '../../lib/tunings';
+import { useApp } from '../../services/store';
 import type { ChordEvent } from '../../types/music';
 import { ChordDiagram } from './ChordDiagram';
 import { ChordName } from './ChordName';
@@ -43,7 +44,9 @@ interface SlotProps {
 
 /** Fixed widths, so nothing shifts sideways when the chord changes. */
 function Slot({ label, chord, diagram, className, name }: SlotProps) {
-  const voicing = chord?.root && chord.quality ? suggestVoicing(chord.root, chord.quality) : null;
+  const tuning = useApp((s) => s.song?.tuning ?? 'auto');
+  const capo = useApp((s) => s.song?.capo ?? 0);
+  const shape = chord ? shapeFor(chord, tuning, capo) : null;
   return (
     <div className={`flex items-center justify-between gap-3 px-5 ${className}`}>
       <div>
@@ -51,10 +54,11 @@ function Slot({ label, chord, diagram, className, name }: SlotProps) {
         <p className={`pt-2 leading-none font-semibold tracking-[-0.02em] ${name}`}>
           {chord ? <ChordName chord={chord} /> : <span className="text-line">–</span>}
         </p>
+        {shape?.known && <p className="pt-1.5 text-[12px] leading-none text-faint">{shape.known} shape</p>}
       </div>
-      {voicing && (
+      {shape && (
         <div title="A common shape for this chord. The recording may use another.">
-          <ChordDiagram voicing={voicing} size={diagram} />
+          <ChordDiagram voicing={shape.voicing} size={diagram} />
         </div>
       )}
     </div>

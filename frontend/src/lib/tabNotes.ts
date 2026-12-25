@@ -9,7 +9,7 @@ export function tabNotes(tab: TabAnalysis): Note[] {
     bar.content.forEach((column, i) => {
       const end = bar.content[i + 1]?.start ?? bar.end;
       for (const { string, fret, tied } of column.notes) {
-        const pitch = tab.tuning[string - 1]! + fret;
+        const pitch = tab.tuning[string - 1]! + tab.capo + fret;
         const held = last.get(string);
         if (tied && held?.pitch === pitch) {
           held.duration = end - held.time;

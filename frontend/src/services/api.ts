@@ -8,8 +8,10 @@ import type {
   Song,
   StemAnalysis,
   StemName,
+  StrumAnalysis,
   TabAnalysis,
   TabReading,
+  TuningChoice,
 } from '../types/music';
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
@@ -38,6 +40,13 @@ interface ImportResult {
   already_in_library: boolean;
 }
 
+export interface SongChange {
+  title?: string;
+  artist?: string | null;
+  tuning?: TuningChoice;
+  capo?: number;
+}
+
 type ImportLine = ImportResult | { stage: string; progress: number | null } | { error: string };
 
 const send = (method: string, body?: unknown): RequestInit => ({
@@ -50,7 +59,7 @@ export const api = {
   health: () => request<Health>('/health'),
   songs: () => request<Song[]>('/songs'),
   open: (id: string) => request<Song>(`/songs/${id}/open`, { method: 'POST' }),
-  update: (id: string, change: { title?: string; artist?: string | null }) =>
+  update: (id: string, change: SongChange) =>
     request<Song>(`/songs/${id}`, send('PATCH', change)),
   remove: (id: string) => request<void>(`/songs/${id}`, { method: 'DELETE' }),
   import: (file: File) => {
@@ -91,6 +100,8 @@ export const api = {
     new Int8Array(await (await call(`/songs/${id}/stems/guitar/peaks`)).arrayBuffer()),
   tab: (id: string, steady: boolean, reading: TabReading) =>
     request<TabAnalysis | null>(`/songs/${id}/tab?steady=${steady}&reading=${reading}`),
+  strums: (id: string, steady: boolean) =>
+    request<StrumAnalysis | null>(`/songs/${id}/strums?steady=${steady}`),
   stems: (id: string) => request<StemAnalysis | null>(`/songs/${id}/stems`),
   /** The run is only there to give every separation its own address. */
   stemUrl: (id: string, stem: StemName, run: string) => `/api/songs/${id}/stems/${stem}/audio?run=${run}`,

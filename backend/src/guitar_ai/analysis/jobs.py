@@ -16,7 +16,7 @@ from ..config import Settings
 from ..db import Database
 from ..library import Library
 from ..models.base import AnalysisKind, ModelSpec
-from ..models.registry import DEFAULT_MODEL, MODELS, get_spec
+from ..models.registry import DEFAULT_MODEL, MADE_FROM_GUITAR, MODELS, get_spec
 from ..schemas import AnalyzeRequest, Job, ModelRun
 from .store import AnalysisStore, cache_key
 
@@ -144,10 +144,11 @@ class JobManager:
         return Job(**dict(row))
 
     def _with_needs(self, song_id: str, kinds: list[AnalysisKind]) -> list[AnalysisKind]:
-        """In the order they must run, with the separation if something needs the guitar."""
+        """In the order they must run, with whatever they are read from and is not there yet."""
         wanted = set(kinds)
-        needs_guitar = any(MODELS[DEFAULT_MODEL[kind]].listens_to == "guitar" for kind in wanted)
-        if needs_guitar and not self.store.active_key(song_id, "stems"):
+        if "strums" in wanted:  # they are read in bars, and only where the tab has full chords
+            wanted |= {k for k in ("beats", "tab") if not self.store.active_key(song_id, k)}
+        if wanted & set(MADE_FROM_GUITAR) and not self.store.active_key(song_id, "stems"):
             wanted.add("stems")
         return [kind for kind in DEFAULT_MODEL if kind in wanted]
 
@@ -162,12 +163,12 @@ class JobManager:
         return [job for job in self.latest(song_id) if job.status in ("queued", "running")]
 
     def _activate(self, song_id: str, kind: AnalysisKind, run_id: str) -> None:
-        """Show a result. A tab always belongs to the separation the song shows."""
+        """Show a result. A tab and strums always belong to the separation the song shows."""
         self.store.activate(song_id, kind, run_id)
         if kind != "stems":
             return
         source_hash = self.library.source_hash(song_id)
-        for made_from_guitar in ("tab", "notes"):
+        for made_from_guitar in MADE_FROM_GUITAR:
             spec = MODELS[DEFAULT_MODEL[made_from_guitar]]
             if run := self.store.find(self._key(spec, song_id, source_hash)):
                 self.store.activate(song_id, made_from_guitar, run)
