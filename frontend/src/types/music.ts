@@ -1,5 +1,5 @@
 /** Mirrors backend/src/guitar_ai/schemas.py. All times are in seconds. */
-export type AnalysisKind = 'beats' | 'chords' | 'stems';
+export type AnalysisKind = 'beats' | 'chords' | 'stems' | 'tab' | 'notes';
 export type StemName = 'guitar' | 'vocals' | 'bass' | 'drums' | 'piano' | 'other';
 export type ChordLevel = 'standard' | 'simple' | 'beginner';
 
@@ -91,6 +91,37 @@ export interface StemAnalysis {
   run: ModelRun;
 }
 
+export interface TabNote {
+  /** 1 is the high E. */
+  string: number;
+  fret: number;
+  /** Still sounding, not struck again. */
+  tied: boolean;
+  /** Heard by both models; null when only one listened. */
+  sure: boolean | null;
+}
+
+/** One column of the tab. No notes means a rest. */
+export interface TabBeat {
+  start: number;
+  value: number;
+  dots: number;
+  triplet: boolean;
+  notes: TabNote[];
+}
+
+export interface TabAnalysis {
+  bars: { number: number; start: number; end: number; beats: number; content: TabBeat[] }[];
+  notes: number;
+  sure: number;
+  left_out: number;
+  /** MIDI pitch of the open strings, high E first. */
+  tuning: number[];
+  run: ModelRun;
+  second: ModelRun | null;
+  separator: string;
+}
+
 export interface Job {
   id: string;
   song_id: string;
@@ -112,6 +143,8 @@ export interface ModelInfo {
   weights_license: string;
   size_bytes: number;
   installed: boolean;
+  /** Where to accept a licence and download the file by hand. */
+  manual_page: string | null;
 }
 
 export interface Health {

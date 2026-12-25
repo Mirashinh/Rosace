@@ -18,7 +18,8 @@ from typing import Literal, Protocol
 
 import numpy as np
 
-AnalysisKind = Literal["beats", "chords", "stems"]
+# "tab": strings and frets. "notes": a second opinion on the guitar, pitches only.
+AnalysisKind = Literal["beats", "chords", "stems", "tab", "notes"]
 StemName = Literal["vocals", "guitar", "bass", "drums", "piano", "other"]
 
 # Called with (stage, fraction). Fraction is None when it cannot be measured.
@@ -50,6 +51,9 @@ class ModelSpec:
     homepage: str
     device: Literal["cpu", "mps"]
     config: dict = field(default_factory=dict)
+    listens_to: Literal["recording", "guitar"] = "recording"  # "guitar": the separated stem
+    # Set when people must accept a licence and download the file themselves.
+    manual_page: str | None = None
 
 
 @dataclass
@@ -83,6 +87,26 @@ class RawStems:
     stems: dict[str, np.ndarray]  # StemName -> (frames, channels), float32
 
 
+@dataclass
+class RawTab:
+    """Per-frame probabilities for six strings, low E first."""
+
+    frets: np.ndarray  # (frames, 6, 21): silent, then frets 0 to 19
+    onsets: np.ndarray  # (frames, 6)
+    frames_per_second: float
+    extras: dict[str, np.ndarray] = field(default_factory=dict)
+
+
+@dataclass
+class RawNotes:
+    """Notes without strings: MIDI pitch, start and end in seconds."""
+
+    pitch: np.ndarray
+    onset: np.ndarray
+    offset: np.ndarray
+    extras: dict[str, np.ndarray] = field(default_factory=dict)
+
+
 class BeatTracker(Protocol):
     def load(self, weights: Path, device: str) -> None: ...
     def predict(self, audio: Path, progress: ProgressFn) -> RawBeats: ...
@@ -96,6 +120,16 @@ class ChordRecognizer(Protocol):
 class SourceSeparator(Protocol):
     def load(self, weights: Path, device: str) -> None: ...
     def predict(self, audio: Path, progress: ProgressFn) -> RawStems: ...
+
+
+class TabTranscriber(Protocol):
+    def load(self, weights: Path, device: str) -> None: ...
+    def predict(self, audio: Path, progress: ProgressFn) -> RawTab: ...
+
+
+class NoteTranscriber(Protocol):
+    def load(self, weights: Path, device: str) -> None: ...
+    def predict(self, audio: Path, progress: ProgressFn) -> RawNotes: ...
 
 
 def load_mono(path: Path, sample_rate: int) -> np.ndarray:

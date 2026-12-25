@@ -7,6 +7,10 @@ from importlib import import_module
 from .base import AnalysisKind, ModelSpec, WeightFile
 
 _CHORDMINI_COMMIT = "aa6e3a8d7b017f082fd2aaff9329d5c26af49c03"
+_ROFORMER_WEIGHTS_COMMIT = "a443a2985534b3bc815ef54a5d446c6a0390f974"
+_GUITAB_COMMIT = "b2537dcd1ad68fa2c1cde35496a353b0a33081d6"
+_GUITAB_WEIGHTS_COMMIT = "883d88c9f134ca8a0db3659fc26656fd027407eb"
+_MUSCRIPTOR_WEIGHTS_COMMIT = "f32236969308476e01fd3aae67357de5feb05a2d"
 _DEMUCS_WEIGHTS_COMMIT = "3c5ee475be622df764938de97e4281a7b07ffa58"
 
 # The first model of each kind is the default, and the interface lists them in this order.
@@ -93,12 +97,77 @@ MODELS: dict[str, ModelSpec] = {
             device="mps",
             config={"shifts": 0, "overlap": 0.25},
         ),
+        ModelSpec(
+            id="bs-roformer-sw",
+            kind="stems",
+            name="BS-RoFormer SW",
+            description="A cleaner guitar and better tabs than Demucs, but several times slower."
+            " Its licence is unclear: for private use only.",
+            adapter="guitar_ai.models.roformer:RoformerSeparator",
+            version="fixed",
+            adapter_version=1,
+            weights=WeightFile(
+                url="https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed/resolve/"
+                f"{_ROFORMER_WEIGHTS_COMMIT}/BS-Rofo-SW-Fixed.ckpt",
+                filename="bs-roformer-sw.ckpt",
+                sha256="24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e",
+                size_bytes=699_412_152,
+            ),
+            code_license="MIT",
+            weights_license="Unknown; the original author's page no longer exists",
+            homepage="https://github.com/ZFTurbo/Music-Source-Separation-Training",
+            device="mps",
+            config={"overlap": 0.5, "precision": "float16"},
+        ),
+        ModelSpec(
+            id="guitab-e25",
+            kind="tab",
+            name="Guitab E25",
+            description="Strings and frets of one guitar in standard tuning.",
+            adapter="guitar_ai.models.guitab.adapter:GuitabTranscriber",
+            version=_GUITAB_COMMIT[:7],
+            adapter_version=1,
+            weights=WeightFile(
+                url="https://huggingface.co/danmor/guitab/resolve/"
+                f"{_GUITAB_WEIGHTS_COMMIT}/guitab_e25.safetensors",
+                filename="guitab_e25.safetensors",
+                sha256="9b25c6361062e6b40e4d5bb0122141b73e5e1fa82bfd850fb18575e4f3089076",
+                size_bytes=24_776_472,
+            ),
+            code_license="MIT",
+            weights_license="CC BY-NC-SA 4.0 (non-commercial)",
+            homepage="https://github.com/DanieleMorotti/guitab",
+            device="mps",
+            listens_to="guitar",
+        ),
+        ModelSpec(
+            id="muscriptor-medium",
+            kind="notes",
+            name="MuScriptor Medium",
+            description="Checks the guitar notes a second time. No strings or frets.",
+            adapter="guitar_ai.models.muscriptor_notes:MuScriptorTranscriber",
+            version="0.4.0",
+            adapter_version=1,
+            weights=WeightFile(
+                url="https://huggingface.co/MuScriptor/muscriptor-medium/resolve/"
+                f"{_MUSCRIPTOR_WEIGHTS_COMMIT}/model.safetensors",
+                filename="muscriptor-medium.safetensors",
+                sha256="ac80adbdf85d87231735fd948af7013441c0afced316c4e9067fd5d8a7fb97ec",
+                size_bytes=1_228_144_472,
+            ),
+            code_license="MIT",
+            weights_license="CC BY-NC 4.0 (non-commercial)",
+            homepage="https://github.com/muscriptor/muscriptor",
+            device="mps",
+            listens_to="guitar",
+            manual_page="https://huggingface.co/MuScriptor/muscriptor-medium",
+        ),
     ]
 }
 
 DEFAULT_MODEL: dict[AnalysisKind, str] = {
     kind: next(spec.id for spec in MODELS.values() if spec.kind == kind)
-    for kind in ("beats", "chords", "stems")
+    for kind in ("beats", "chords", "stems", "tab", "notes")
 }
 
 

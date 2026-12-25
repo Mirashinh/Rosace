@@ -230,3 +230,23 @@ The last row is unfair to MuScriptor: the mix is two unrelated songs, not music 
 In the full song MuScriptor also reports 203 trumpet and 99 string notes: instruments the first
 version partly wrote down as guitar. Of 182 notes that the new separator might have lost, it hears
 13 in the separated guitar and 25 in the full song.
+
+## Tabs in the app
+
+The combination rule, on the known guitar (F1; found / not wrong):
+
+| Guitar from | Guitab alone | Every note of both | Lone MuScriptor notes need a trace of 0.2 |
+|---|---|---|---|
+| Demucs, 8 dB below the band | 0.79 | 0.68 (92% / 54%) | 0.77 (90% / 68%) |
+| BS-RoFormer SW, 8 dB below | 0.88 | 0.91 (94% / 89%) | 0.92 (92% / 91%) |
+| Demucs, 3 dB below | 0.87 | 0.85 (96% / 76%) | 0.89 (95% / 83%) |
+| BS-RoFormer SW, 3 dB below | 0.92 | 0.94 (97% / 91%) | 0.94 (96% / 93%) |
+
+Time for whole songs, from the button to the finished tab:
+
+| Song | Separation | Guitab | MuScriptor | Total |
+|---|---|---|---|---|
+| 204 s, BS-RoFormer SW | 65 s | 2 s | 16 s | 87 s |
+| 361 s, Demucs | 21 s | 3 s | 43 s | 67 s |
+
+Rhythm, strings and frets have not been compared with a correct tab.

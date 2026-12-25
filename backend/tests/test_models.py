@@ -10,8 +10,9 @@ import pytest
 import signals
 import soundfile as sf
 
+from guitar_ai.analysis.tab import combine
 from guitar_ai.config import PROJECT_ROOT
-from guitar_ai.models.registry import DEFAULT_MODEL, MODELS
+from guitar_ai.models.registry import DEFAULT_MODEL, MODELS, create_adapter
 from guitar_ai.models.weights import is_installed
 
 pytestmark = pytest.mark.model
@@ -92,3 +93,38 @@ def test_stems_line_up_and_add_up_to_the_recording(client, settings, add_song, w
     middle = slice(rate, 5 * rate)
     match = [np.dot(np.roll(own, -lag)[middle], recording[middle, 0]) for lag in lags]
     assert abs(lags[int(np.argmax(match))]) <= 1
+
+
+@pytest.mark.parametrize("separator", [m.id for m in MODELS.values() if m.kind == "stems"])
+def test_every_separator_fills_the_mixer(client, add_song, wait_for, separator):
+    if not is_installed(MODELS[separator], PROJECT_ROOT / "weights"):
+        pytest.skip(f"{separator} weights are not downloaded")
+    song = add_song(signals.stereo_noise(4) + signals.plucks([(57, 1.0)], 4)[:, None])
+    url = f"/api/songs/{song['id']}"
+    client.post(f"{url}/analyze", json={"kinds": ["stems"], "models": {"stems": separator}})
+    wait_for(song["id"], "done")
+    recording, _ = sf.read(io.BytesIO(client.get(f"{url}/audio").content))
+    names = client.get(f"{url}/stems").json()["stems"]
+    stems = [sf.read(io.BytesIO(client.get(f"{url}/stems/{n}/audio").content))[0] for n in names]
+    assert np.abs(sum(stems) - recording).max() < 1e-3
+
+
+@pytest.mark.parametrize("kind", ["tab", "notes"])
+def test_plucked_notes_are_found_on_time(tmp_path, kind):
+    spec = MODELS[DEFAULT_MODEL[kind]]
+    if not is_installed(spec, PROJECT_ROOT / "weights"):
+        pytest.skip(f"{spec.id} weights are not downloaded")
+    scale = [(p, 0.5 + 0.5 * i) for i, p in enumerate([48, 50, 52, 53, 55, 57, 59, 60])]
+    path = signals.write(tmp_path / "scale.wav", signals.plucks(scale, 5))
+    adapter = create_adapter(spec)
+    adapter.load(PROJECT_ROOT / "weights" / spec.weights.filename, spec.device)
+    raw = adapter.predict(path, lambda *_: None)
+    if kind == "tab":
+        found = [(n.pitch, n.onset) for n in combine(raw, None)]
+    else:
+        found = list(zip(raw.pitch, raw.onset, strict=True))
+    # MuScriptor learned from real music: it hears when synthetic plucks start, not which they are.
+    hits = [
+        any((p == q or kind == "notes") and abs(t - u) < 0.05 for q, u in found) for p, t in scale
+    ]
+    assert sum(hits) >= 7, found

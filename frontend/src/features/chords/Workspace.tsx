@@ -1,8 +1,9 @@
 import { AudioLines, LoaderCircle } from 'lucide-react';
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Button, Meter } from '../../lib/ui';
-import { isBusy, useApp } from '../../services/store';
+import { isBusy, useApp, type View } from '../../services/store';
 import type { BeatEvent, ChordEvent, Measure, ChordLevel } from '../../types/music';
+import { TabPrompt } from '../tab/TabPrompt';
 import { VideoView } from '../video/VideoView';
 import { ChordGrid } from './ChordGrid';
 import { NowPlaying } from './NowPlaying';
@@ -13,13 +14,19 @@ const LEVELS: { id: ChordLevel; label: string; hint: string }[] = [
   { id: 'beginner', label: 'Beginner', hint: 'Only major and minor chords, with fewer changes' },
 ];
 
+const VIEWS: { id: View; label: string; hint: string }[] = [
+  { id: 'chords', label: 'Chords', hint: 'The chord grid' },
+  { id: 'tabs', label: 'Tabs', hint: 'Strings and frets of the guitar' },
+  { id: 'both', label: 'Both', hint: 'The chord grid above the tab' },
+];
+
+// alphaTab is large, so it is only fetched when a tab is shown.
+const TabView = lazy(() => import('../tab/TabView'));
+
 const NO_CHORDS: ChordEvent[] = [];
 const NO_BEATS: BeatEvent[] = [];
 
-/**
- * The main practice area. Tablature joins it in Milestone 4 as a second view
- * next to the chord grid (Chords, Tabs, Both), which stays as it is.
- */
+/** The main practice area: chord grid, tablature, or both. */
 export function Workspace() {
   const beats = useApp((s) => s.beats);
   const chords = useApp((s) => s.chords);
@@ -39,6 +46,8 @@ export function Workspace() {
       </div>
     </div>
   );
+  const view = useApp((s) => s.view);
+  const tab = useApp((s) => s.tab);
   if (!beats && !chords) {
     return (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -52,12 +61,32 @@ export function Workspace() {
       {top}
       <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-3 text-[12px] text-muted">
         <Summary />
-        {chords && <LevelControl />}
+        <div className="flex items-center gap-4">
+          {chords && <LevelControl />}
+          <ViewControl />
+        </div>
       </div>
-      {beats && beats.measures.length > 0 ? (
-        <ChordGrid measures={beats.measures} chords={chordItems} beats={beats.beats} />
-      ) : (
-        <ChordGrid measures={loose} chords={chordItems} beats={NO_BEATS} />
+      {view !== 'tabs' && (
+        <div className={`flex min-h-0 flex-col ${view === 'both' ? 'flex-[2]' : 'flex-1'}`}>
+          {beats && beats.measures.length > 0 ? (
+            <ChordGrid measures={beats.measures} chords={chordItems} beats={beats.beats} />
+          ) : (
+            <ChordGrid measures={loose} chords={chordItems} beats={NO_BEATS} />
+          )}
+        </div>
+      )}
+      {view !== 'chords' && (
+        <div
+          className={`flex min-h-0 flex-col ${view === 'both' ? 'flex-[3] border-t border-line' : 'flex-1'}`}
+        >
+          {tab ? (
+            <Suspense fallback={null}>
+              <TabView tab={tab} />
+            </Suspense>
+          ) : (
+            <TabPrompt />
+          )}
+        </div>
       )}
     </section>
   );
@@ -94,24 +123,44 @@ function LevelControl() {
   const setChordLevel = useApp((s) => s.setChordLevel);
   return (
     <div className="flex items-center gap-2" role="radiogroup" aria-label="Chord level">
-      <span title={`The model reported ${raw} chords. They are always kept.`}>Chords</span>
-      <div className="flex rounded-control bg-surface p-0.5">
-        {LEVELS.map(({ id, label, hint }) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={level === id}
-            title={hint}
-            onClick={() => void setChordLevel(id)}
-            className={`whitespace-nowrap h-6 rounded-[4px] px-2.5 transition-colors ${
-              level === id ? 'bg-hover text-ink' : 'hover:text-ink'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <span title={`The model reported ${raw} chords. They are always kept.`}>Level</span>
+      <Segments options={LEVELS} value={level} onChange={(id) => void setChordLevel(id)} />
+    </div>
+  );
+}
+
+function ViewControl() {
+  const view = useApp((s) => s.view);
+  const setView = useApp((s) => s.setView);
+  return (
+    <div role="radiogroup" aria-label="View">
+      <Segments options={VIEWS} value={view} onChange={setView} />
+    </div>
+  );
+}
+
+function Segments<T extends string>(props: {
+  options: { id: T; label: string; hint: string }[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="flex rounded-control bg-surface p-0.5">
+      {props.options.map(({ id, label, hint }) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={props.value === id}
+          title={hint}
+          onClick={() => props.onChange(id)}
+          className={`h-6 rounded-[4px] px-2.5 whitespace-nowrap transition-colors ${
+            props.value === id ? 'bg-hover text-ink' : 'hover:text-ink'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

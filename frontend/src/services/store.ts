@@ -23,6 +23,7 @@ import type {
   Song,
   StemAnalysis,
   StemName,
+  TabAnalysis,
 } from '../types/music';
 import { api } from './api';
 
@@ -38,8 +39,12 @@ interface Preferences {
   chordLevel: ChordLevel;
   panelOpen: boolean;
   videoSize: VideoSize;
+  view: View;
+  tabZoom: number;
   lastSongId: string | null;
 }
+
+export type View = 'chords' | 'tabs' | 'both';
 
 export type VideoSize = 'small' | 'large' | 'hidden';
 
@@ -63,6 +68,8 @@ function readPreferences(): Preferences {
     chordLevel: 'standard',
     panelOpen: true,
     videoSize: 'small',
+    view: 'chords',
+    tabZoom: 1,
     lastSongId: null,
   };
   try {
@@ -92,6 +99,7 @@ interface AppState extends Preferences {
   stems: StemAnalysis | null;
   /** Null while not separated, and when the recording has hardly any guitar. */
   guitarPeaks: Int8Array | null;
+  tab: TabAnalysis | null;
   jobs: Partial<Record<AnalysisKind, Job>>;
   mix: Mix;
   /** Stems use much memory, so they load when the mixer is first touched. */
@@ -132,6 +140,10 @@ interface AppState extends Preferences {
   /** Show another model's result for this song, running it only if that never happened. */
   chooseModel(kind: AnalysisKind, modelId: string): Promise<void>;
   cancel(kind: AnalysisKind): Promise<void>;
+  /** Run whatever a tab still needs, first separating with another model if one is named. */
+  makeTab(separator?: string): Promise<void>;
+  setView(view: View): void;
+  setTabZoom(zoom: number): void;
   setChannel(name: StemName, change: Partial<Channel>): void;
   setPreset(preset: Preset): void;
   setChordLevel(level: ChordLevel): Promise<void>;
@@ -154,7 +166,14 @@ export const useApp = create<AppState>()((set, get) => {
   };
 
   const loadResult = (kind: AnalysisKind) =>
-    kind === 'stems'
+    kind === 'tab' || kind === 'notes'
+      ? forSong(
+          async (id) => ({ steady: get().steadyBeats, tab: await api.tab(id, get().steadyBeats) }),
+          ({ steady, tab }) => {
+            if (steady === get().steadyBeats) set({ tab });
+          },
+        )
+      : kind === 'stems'
       ? forSong(
           async (id) => {
             const stems = await api.stems(id);
@@ -201,6 +220,8 @@ export const useApp = create<AppState>()((set, get) => {
     const results = [loadResult(job.kind)];
     // The play-along levels are built from both analyses, so new beats change the chords too.
     if (job.kind === 'beats' && get().chordLevel !== 'standard') results.push(loadResult('chords'));
+    // A tab is written on the beats, and belongs to one separation.
+    if (job.kind === 'beats' || job.kind === 'stems') results.push(loadResult('tab'));
     void Promise.all(results).catch((e) => get().notify(message(e), 'error'));
   };
 
@@ -247,6 +268,7 @@ export const useApp = create<AppState>()((set, get) => {
     chords: null,
     stems: null,
     guitarPeaks: null,
+    tab: null,
     jobs: {},
     mix: FULL_MIX,
     mixing: 'off',
@@ -282,6 +304,8 @@ export const useApp = create<AppState>()((set, get) => {
           chordLevel,
           panelOpen,
           videoSize,
+          view,
+          tabZoom,
           lastSongId,
         } = state;
         const saved = JSON.stringify({
@@ -293,6 +317,8 @@ export const useApp = create<AppState>()((set, get) => {
           chordLevel,
           panelOpen,
           videoSize,
+          view,
+          tabZoom,
           lastSongId,
         });
         if (localStorage.getItem(PREFERENCES_KEY) !== saved) {
@@ -385,6 +411,7 @@ export const useApp = create<AppState>()((set, get) => {
         chords: null,
         stems: null,
         guitarPeaks: null,
+        tab: null,
         jobs: {},
         mix: FULL_MIX,
         mixing: 'off',
@@ -399,6 +426,7 @@ export const useApp = create<AppState>()((set, get) => {
           loadResult('beats'),
           loadResult('chords'),
           loadResult('stems'),
+          loadResult('tab'),
           refreshJobs(),
           api.open(id),
         ]);
@@ -426,7 +454,7 @@ export const useApp = create<AppState>()((set, get) => {
           loading?.abort();
           await engine.load([]);
           set({ song: null, lastSongId: null, peaks: null, beats: null, chords: null });
-          set({ stems: null, guitarPeaks: null, jobs: {}, mix: FULL_MIX, mixing: 'off' });
+          set({ stems: null, guitarPeaks: null, tab: null, jobs: {}, mix: FULL_MIX, mixing: 'off' });
         }
         set({ songs: get().songs.filter((s) => s.id !== id) });
       } catch (error) {
@@ -517,6 +545,25 @@ export const useApp = create<AppState>()((set, get) => {
         get().notify(message(error), 'error');
       }
     },
+    async makeTab(separator) {
+      const { beats, health } = get();
+      // The second opinion only runs if somebody accepted its licence and has the file.
+      const second = health?.models.some((m) => m.kind === 'notes' && m.installed);
+      const kinds: AnalysisKind[] = ['tab'];
+      if (!beats) kinds.push('beats');
+      if (second) kinds.push('notes');
+      if (separator) kinds.push('stems');
+      try {
+        await forSong(
+          (id) => api.analyze(id, kinds, separator ? { models: { stems: separator } } : {}),
+          (jobs) => jobs.forEach(receive),
+        );
+      } catch (error) {
+        get().notify(message(error), 'error');
+      }
+    },
+    setView: (view) => set({ view }),
+    setTabZoom: (tabZoom) => set({ tabZoom }),
     async cancel(kind) {
       const job = get().jobs[kind];
       if (!job) return;
@@ -542,7 +589,7 @@ export const useApp = create<AppState>()((set, get) => {
     async setSteadyBeats(steadyBeats) {
       set({ steadyBeats });
       try {
-        await loadResult('beats');
+        await Promise.all([loadResult('beats'), loadResult('tab')]);
       } catch (error) {
         get().notify(message(error), 'error');
       }

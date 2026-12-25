@@ -18,6 +18,7 @@ dependencies = [
     "beat-this==1.1.0",
     "yt-dlp[default]>=2026.12.12",
     "demucs==4.1.0",
+    "muscriptor==0.4.0",
 ]
 
 [project.scripts]
@@ -41,7 +42,7 @@ markers = ["model: runs a real neural network (needs downloaded weights)"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["src/guitar_ai/models/chordmini/vendor"]
+extend-exclude = ["src/guitar_ai/models/chordmini/vendor", "src/guitar_ai/models/guitab/vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

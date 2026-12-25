@@ -16,13 +16,14 @@ export function SidePanel() {
         <Module kind="beats" title="Beats and bars" />
         <Module kind="chords" title="Chords" />
         <Module kind="stems" title="Instruments" />
+        <TabModule />
       </section>
       <Mixer />
     </aside>
   );
 }
 
-function Module({ kind, title }: { kind: AnalysisKind; title: string }) {
+function Module({ kind, title }: { kind: 'beats' | 'chords' | 'stems'; title: string }) {
   const job = useApp((s) => s.jobs[kind]);
   const run = useApp((s) => s[kind]?.run ?? null);
   const model = useApp((s) => s.health?.models.find((m) => m.kind === kind));
@@ -82,6 +83,75 @@ function Module({ kind, title }: { kind: AnalysisKind; title: string }) {
       )}
       {run && kind === 'beats' && <BeatReading />}
       {!busy && run && <Cost run={run} />}
+    </div>
+  );
+}
+
+/** Two models make one tab, so they share one entry. */
+function TabModule() {
+  const tab = useApp((s) => s.tab);
+  const jobs = useApp((s) => s.jobs);
+  const second = useApp((s) => s.health?.models.find((m) => m.kind === 'notes'));
+  const { analyze, cancel, makeTab } = useApp.getState();
+  const open = [jobs.tab, jobs.notes].filter(isBusy);
+  const running = open.find((job) => job?.status === 'running') ?? open[0];
+  const failed = [jobs.tab, jobs.notes].find((job) => job?.status === 'failed');
+  return (
+    <div>
+      <div className="flex h-7 items-center justify-between">
+        <h3 className="font-medium">Guitar tab</h3>
+        {running ? (
+          <IconButton
+            label="Cancel guitar tab"
+            onClick={() => open.forEach((job) => void cancel(job!.kind))}
+          >
+            <X size={14} />
+          </IconButton>
+        ) : tab ? (
+          <IconButton
+            label="Make the tab again"
+            onClick={() => void analyze(second?.installed ? ['tab', 'notes'] : ['tab'], true)}
+          >
+            <RotateCcw size={14} />
+          </IconButton>
+        ) : (
+          <Button className="h-7 px-2.5 text-[12px]" onClick={() => void makeTab()}>
+            Make
+          </Button>
+        )}
+      </div>
+      <p className="text-[12px] text-faint">
+        {tab
+          ? `${tab.run.model_name}${tab.second ? `, checked by ${tab.second.model_name}` : ''}, on the guitar from ${tab.separator}`
+          : 'Guitab E25'}
+      </p>
+      {running && (
+        <div className="pt-2.5">
+          <Meter value={running.status === 'queued' ? 0 : running.progress} />
+          <p className="pt-1.5 text-[12px] text-muted">
+            {running.status === 'queued' ? 'Waiting' : (running.stage ?? 'Working')}
+          </p>
+        </div>
+      )}
+      {!running && failed && (
+        <p role="alert" className="pt-1.5 text-[12px] leading-snug text-alert">
+          {failed.error}
+        </p>
+      )}
+      {second && !second.installed && second.manual_page && (
+        <p className="pt-1.5 text-[12px] leading-snug text-faint">
+          {second.name} can check the notes.{' '}
+          <a
+            href={second.manual_page}
+            target="_blank"
+            rel="noreferrer"
+            className="text-muted underline"
+          >
+            Accept its licence
+          </a>
+          , then save the file as weights/muscriptor-medium.safetensors.
+        </p>
+      )}
     </div>
   );
 }

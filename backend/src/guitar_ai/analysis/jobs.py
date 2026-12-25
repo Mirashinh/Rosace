@@ -15,7 +15,7 @@ from contextlib import suppress
 from ..config import Settings
 from ..db import Database
 from ..library import Library
-from ..models.base import AnalysisKind
+from ..models.base import AnalysisKind, ModelSpec
 from ..models.registry import DEFAULT_MODEL, MODELS, get_spec
 from ..schemas import AnalyzeRequest, Job, ModelRun
 from .store import AnalysisStore, cache_key
@@ -58,7 +58,7 @@ class JobManager:
     def submit(self, song_id: str, request: AnalyzeRequest) -> list[Job]:
         source_hash = self.library.source_hash(song_id)
         plan = []
-        for kind in dict.fromkeys(request.kinds):
+        for kind in self._with_needs(song_id, request.kinds):
             spec = get_spec(request.models.get(kind) or self._chosen_model(song_id, kind))
             if spec.kind != kind:
                 raise ValueError(f"{spec.name} cannot analyze {kind}")
@@ -77,9 +77,14 @@ class JobManager:
                 status="queued",
                 created_at=time.time(),
             )
-            cached = None if request.force else self.store.find(cache_key(spec, source_hash))
+            # Something made from the guitar has no key until the guitar is there.
+            key = self._key(spec, song_id, source_hash)
+            waiting = spec.listens_to == "guitar" and any(
+                j.kind == "stems" for j in self._open(song_id)
+            )
+            cached = None if request.force or waiting or not key else self.store.find(key)
             if cached:
-                self.store.activate(song_id, kind, cached)
+                self._activate(song_id, kind, cached)
                 job = job.model_copy(
                     update={"status": "done", "from_cache": True, "finished_at": time.time()}
                 )
@@ -138,6 +143,37 @@ class JobManager:
             raise LookupError("Job not found")
         return Job(**dict(row))
 
+    def _with_needs(self, song_id: str, kinds: list[AnalysisKind]) -> list[AnalysisKind]:
+        """In the order they must run, with the separation if something needs the guitar."""
+        wanted = set(kinds)
+        needs_guitar = any(MODELS[DEFAULT_MODEL[kind]].listens_to == "guitar" for kind in wanted)
+        if needs_guitar and not self.store.active_key(song_id, "stems"):
+            wanted.add("stems")
+        return [kind for kind in DEFAULT_MODEL if kind in wanted]
+
+    def _key(self, spec: ModelSpec, song_id: str, source_hash: str) -> str | None:
+        """The cache key now, or None if the guitar it listens to does not exist yet."""
+        if spec.listens_to == "recording":
+            return cache_key(spec, source_hash)
+        guitar = self.store.active_key(song_id, "stems")
+        return cache_key(spec, source_hash, (guitar,)) if guitar else None
+
+    def _open(self, song_id: str) -> list[Job]:
+        return [job for job in self.latest(song_id) if job.status in ("queued", "running")]
+
+    def _activate(self, song_id: str, kind: AnalysisKind, run_id: str) -> None:
+        """Show a result. A tab always belongs to the separation the song shows."""
+        self.store.activate(song_id, kind, run_id)
+        if kind != "stems":
+            return
+        source_hash = self.library.source_hash(song_id)
+        for made_from_guitar in ("tab", "notes"):
+            spec = MODELS[DEFAULT_MODEL[made_from_guitar]]
+            if run := self.store.find(self._key(spec, song_id, source_hash)):
+                self.store.activate(song_id, made_from_guitar, run)
+            else:
+                self.store.deactivate(song_id, made_from_guitar)
+
     def _chosen_model(self, song_id: str, kind: AnalysisKind) -> str:
         """The model whose result the song shows, so running again never switches model."""
         current = self.store.active_model(song_id, kind)
@@ -184,9 +220,12 @@ class JobManager:
     async def _run(self, job: Job) -> None:
         spec = get_spec(job.model_id)
         source_hash = self.library.source_hash(job.song_id)
-        key = cache_key(spec, source_hash)
+        key = self._key(spec, job.song_id, source_hash)
+        if key is None:
+            self._finish(job.id, "failed", "The guitar has to be separated first.")
+            return
         if job.id not in self._forced and (cached := self.store.find(key)):
-            self.store.activate(job.song_id, job.kind, cached)
+            self._activate(job.song_id, job.kind, cached)
             self._update(job.id, from_cache=True)
             self._finish(job.id, "done")
             return
@@ -215,7 +254,9 @@ class JobManager:
                 **{k: v for k, v in outcome.items() if k != "event"},
             )
             self.store.record(run, key, source_hash, job.kind)
-            self.store.activate(job.song_id, job.kind, run.id)
+            # Another separation may have been chosen meanwhile. The result is kept for later.
+            if self._key(spec, job.song_id, source_hash) == key:
+                self._activate(job.song_id, job.kind, run.id)
             self._finish(job.id, "done")
         except asyncio.CancelledError:
             shutil.rmtree(folder, ignore_errors=True)
@@ -234,9 +275,12 @@ class JobManager:
         self._process = (job.id, process)
         if job.id in self._cancelled:  # cancelled while the process was starting
             process.kill()
+        audio = self.library.audio_path(job.song_id)
+        if get_spec(job.model_id).listens_to == "guitar":
+            audio = self.store.stem_file(job.song_id, "guitar.flac")
         request = {
             "model_id": job.model_id,
-            "audio": str(self.library.audio_path(job.song_id)),
+            "audio": str(audio),
             "folder": str(folder),
             "weights_dir": str(self.settings.weights_dir),
             "offline": self.settings.offline,

@@ -35,6 +35,10 @@ models; after that, everything except YouTube links works offline.
 - Press **Separate** to split a recording into guitar, vocals, bass, drums, piano and the rest.
   Then hear the guitar alone, or play along without it. All guitars stay together: lead and
   rhythm are not separated. Traces of other instruments remain, most of all in the piano.
+- **Tabs** shows strings and frets, **Both** shows them under the chord grid. Press **Make a better
+  tab** (about half the song's length) or **Make a quick tab**. Click a note to go there, drag across
+  bars to loop, and save the result for Guitar Pro. A tab is a first draft to correct by ear. Paler
+  notes are less certain. Standard and Drop D tuning only.
 - Settings lists all keyboard shortcuts.
 
 Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. The
@@ -53,6 +57,13 @@ None of this enters Git. Documentation: [architecture](docs/architecture.md),
 [decisions](docs/decisions.md), [models](docs/model_registry.md),
 [measurements](docs/benchmarks.md), [roadmap](ROADMAP.md).
 
+## A second opinion for tabs
+
+MuScriptor checks the notes and finds missing ones. Its makers ask you to accept a non-commercial
+licence: do that on [its page](https://huggingface.co/MuScriptor/muscriptor-medium), download
+`model.safetensors` (1.2 GB) there, and save it as `weights/muscriptor-medium.safetensors`. Without
+it, tabs come from Guitab alone.
+
 ## If YouTube links stop working
 
 YouTube changes often. Update the downloader, then restart GuitarAI:
@@ -64,5 +75,5 @@ uv lock --project backend --upgrade-package yt-dlp
 ## Licences
 
 Beat This! and ChordMini come from MIT-licensed repositories. The code of Demucs is MIT, but its
-author believes the weights are for non-commercial use only. Some models planned for later
-(Guitab, MuScriptor) have non-commercial weights; see the [registry](docs/model_registry.md).
+author believes the weights are for non-commercial use only. Guitab and MuScriptor have
+non-commercial weights, and the licence of BS-RoFormer SW is unknown; see the [registry](docs/model_registry.md).

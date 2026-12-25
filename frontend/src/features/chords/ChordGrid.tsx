@@ -33,8 +33,9 @@ export function ChordGrid({ measures, chords, beats }: GridProps) {
   const grid = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (active < 0 || !engine.state.playing) return;
-    grid.current?.children[active]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (active < 0) return;
+    const behavior = engine.state.playing ? 'smooth' : 'instant';
+    grid.current?.children[active]?.scrollIntoView({ block: 'nearest', behavior });
   }, [active]);
 
   useEffect(() => {

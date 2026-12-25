@@ -36,6 +36,12 @@ def ensure_weights(spec: ModelSpec, weights_dir: Path, offline: bool, progress: 
         state = "damaged" if damaged else "not downloaded yet"
         raise WeightsError(f"{spec.name} is {state}, and downloads are turned off.")
 
+    if spec.manual_page:
+        raise WeightsError(
+            f"{spec.name} needs one step from you. Accept its licence at {spec.manual_page},"
+            f" download model.safetensors there, and save it as weights/{spec.weights.filename}."
+        )
+
     partial = target.with_name(f"{target.name}.{uuid.uuid4().hex[:8]}.part")
     try:
         request = urllib.request.Request(spec.weights.url, headers={"User-Agent": "python-urllib"})

@@ -36,29 +36,31 @@
 - [x] Mixer: mute, solo, volume, and presets for guitar only and no guitar
 - [x] Rests of the guitar itself, when the recording has a guitar
 
+### Milestone 4: tablature
+- [x] BS-RoFormer SW as an optional separator; Demucs stays the default
+- [x] Guitab and MuScriptor adapters, each with its own stored result
+- [x] Notes of both combined, placed on the detected beats, with playable positions
+- [x] Drop D recognised by its low notes
+- [x] Three views: Chords, Tabs, Both
+- [x] Cursor on the audio clock, click to seek, drag across bars to loop, zoom
+- [x] Guitar Pro export
+
 ## Waiting for a real recording
 - [ ] Judge beats and chords by ear on authorized music (put files in `data/inbox/`)
+- [ ] Judge the tabs by ear and with a guitar in hand
 - [ ] Judge the separated guitar, and the rests found in it, by ear
 - [x] Compare Beat This! `small0` with `final0`: neither wins on both songs, so it is a per-song choice
 - [ ] Compare BTC-CL with 2E1D, if the chords disappoint
 
-## Next: Milestone 4, tablature
-- [x] Trial of Guitab on one separated guitar: by ear, too many notes missing
-- [ ] Improve the notes first: a cleaner separator, MuScriptor on the full mix, or fine-tuning Guitab
-- [ ] Guitab E25 adapter, from the original recording or the guitar stem
-- [ ] alphaTab as a renderer following our clock; its synthesizer stays off
-- [ ] **Three views: Chords, Tabs, Both. The chord grid stays.**
-- [ ] Guitar Pro export
+## Next: Milestone 5, advanced transcription
+- [ ] Klangio strumming directions
+- [ ] Correct a note by hand; other tunings and capo
 
 ## Later
 
-### Milestone 5: advanced transcription
-- [ ] MuScriptor Small, then Medium (needs a Hugging Face login and licence acceptance)
-- [ ] Klangio strumming directions
-- [ ] Side-by-side comparison with Guitab
-
 ### Milestone 6: intelligent correction
-- [ ] Playable fingerings (Viterbi), alternatives, manual corrections
+- [ ] Alternative fingerings; a personal fingering style
+- [ ] Fine-tune Guitab on separated guitars (needs approval and training data)
 - [ ] Consensus between models, only after each one's quality is known
 
 ### Ideas

@@ -51,12 +51,29 @@ background, start at the same moment on a new stretch node, and a 40 ms crossfad
 change. All twelve channels go through that one node. `lib/mixer.ts` turns mute, solo and volume
 into one gain per stem.
 
+## From sound to tab
+
+```
+recording ─ separator ─► guitar stem ─┬─ Guitab ────► probabilities per string and fret
+                                      └─ MuScriptor ► notes without strings
+beats ────────────────────────────────┬─ analysis/tab.py: combine → place on beats → choose positions
+                                      └► TabAnalysis (JSON) → alphaTex → alphaTab draws it
+```
+
+Both models read the guitar stem, so their cache keys contain the key of the separation. Asking for
+a tab queues whatever is missing, in order. `tab.py` takes milliseconds, so a better rule improves
+every existing tab without running a model again.
+
+alphaTab reports where it drew each column. `TabView` moves its own cursor there from the audio
+clock, like everything else that moves.
+
 ## Raw versus interpreted
 
 | Stored, never changed | Computed on request |
 |---|---|
 | beat and downbeat times, frame logits | steady beats, measures, meter, tempo map |
 | six stems, as the model returned them | "rest": the recording minus the five named stems |
+| string and fret probabilities; MuScriptor's notes | the tab: which notes, rhythm, positions, tuning |
 | 170 chord scores per 93 ms frame | chords at each level (Standard, Simple, Beginner) |
 
 The chord *grid* also places each chord on its nearest beat, as written charts do. The
@@ -66,7 +83,6 @@ timeline and the active chord keep the detected times.
 
 - **New model:** one adapter and one `ModelSpec`. See "Adding a model" in `CLAUDE.md`.
 - **New audio engine:** implement `AudioEngine`, change one line in `services/store.ts`.
-- **Tablature:** a second view beside `ChordGrid` in `Workspace.tsx`.
 
 ## Study in this order
 

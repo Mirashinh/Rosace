@@ -19,11 +19,19 @@ FAKE_OK = """
 import json, sys, numpy as np
 from pathlib import Path
 from guitar_ai.analysis.store import save_raw
-from guitar_ai.models.base import RawBeats, RawChords, RawStems
+from guitar_ai.models.base import RawBeats, RawChords, RawNotes, RawStems, RawTab
 request = json.loads(sys.stdin.readline())
 with open(Path(request["weights_dir"]) / "calls.txt", "a") as log:
     log.write(request["model_id"] + "\\n")
-if "demucs" in request["model_id"]:
+if "guitab" in request["model_id"]:
+    assert request["audio"].endswith("guitar.flac")
+    frets, onsets = np.zeros((300, 6, 21), "f2"), np.zeros((300, 6), "f2")
+    frets[:, :, 0] = 1
+    frets[43:60, 1, 0], frets[43:60, 1, 4], onsets[43, 1] = 0, 1, 1
+    raw = RawTab(frets, onsets, 86.13)
+elif "muscriptor" in request["model_id"]:
+    raw = RawNotes(np.array([48]), np.array([0.5]), np.array([0.7]))
+elif "demucs" in request["model_id"] or "roformer" in request["model_id"]:
     names = ["vocals", "guitar", "bass", "drums", "piano", "other"]
     raw = RawStems(44100, {n: np.full((3 * 44100, 1), 0.01, "f4") for n in names})
 elif "beat" in request["model_id"]:
@@ -155,6 +163,48 @@ def test_instruments_are_stored_and_deleted_with_the_song(
     assert list(settings.analysis_dir.iterdir()) == []
 
 
+def test_a_tab_belongs_to_the_separation_it_was_made_from(
+    client, settings, add_song, use_worker, wait_for
+):
+    use_worker(FAKE_OK)
+    song = add_song()
+    demucs, roformer = DEFAULT_MODEL["stems"], "bs-roformer-sw"
+    guitab, muscriptor = DEFAULT_MODEL["tab"], DEFAULT_MODEL["notes"]
+
+    def tab():
+        return client.get(f"/api/songs/{song['id']}/tab").json()
+
+    def ran():
+        return [c for c in calls(settings) if c != DEFAULT_MODEL["beats"]]
+
+    # The guitar is separated first, without asking for it.
+    analyze(client, song, kinds=["notes", "tab", "beats"])
+    wait_for(song["id"], "done")
+    assert ran() == [demucs, guitab, muscriptor]
+    first = tab()
+    assert (first["notes"], first["sure"], first["separator"]) == (1, 1, "Demucs 6 stems")
+    assert first["bars"][0]["content"][1]["notes"][0]["fret"] == 3
+
+    # Another separation has no tab yet. Going back finds the first one again.
+    analyze(client, song, kinds=["stems"], models={"stems": roformer})
+    wait_for(song["id"], "done")
+    assert tab() is None
+    analyze(client, song, kinds=["tab"])
+    wait_for(song["id"], "done")
+    assert tab()["separator"] == "BS-RoFormer SW" and tab()["second"] is None
+    analyze(client, song, kinds=["stems"], models={"stems": demucs})
+    assert tab() == first
+    assert ran() == [demucs, guitab, muscriptor, roformer, guitab]
+
+
+def test_no_guitar_no_tab(client, add_song, use_worker, wait_for):
+    use_worker("import os; os._exit(1)")
+    song = add_song()
+    analyze(client, song, kinds=["tab"])
+    jobs = wait_for(song["id"], "failed")
+    assert "separated first" in jobs["tab"]["error"]
+
+
 def test_a_new_chord_model_does_not_invalidate_beats():
     beats, chords = (MODELS[DEFAULT_MODEL[k]] for k in ("beats", "chords"))
     before = cache_key(beats, "song"), cache_key(chords, "song")
@@ -267,6 +317,11 @@ def test_weights_are_verified(tmp_path):
     with pytest.raises(WeightsError, match="could not be downloaded"):
         ensure_weights(missing, folder, False, quiet)
     assert list(folder.iterdir()) == []
+
+
+def test_a_licence_to_accept_is_explained(tmp_path):
+    with pytest.raises(WeightsError, match="Accept its licence at https://huggingface.co"):
+        ensure_weights(MODELS["muscriptor-medium"], tmp_path, False, lambda *_: None)
 
 
 def test_worker_command_is_the_real_one():

@@ -35,6 +35,7 @@ from .schemas import (
     Song,
     SongUpdate,
     StemAnalysis,
+    TabAnalysis,
     YouTubeImport,
 )
 from .youtube import ImportCancelled, watch_url
@@ -70,6 +71,7 @@ def health(s: S) -> Health:
             weights_license=spec.weights_license,
             size_bytes=spec.weights.size_bytes,
             installed=is_installed(spec, s.settings.weights_dir),
+            manual_page=spec.manual_page,
         )
         for spec in MODELS.values()
     ]
@@ -180,6 +182,12 @@ def song_beats(s: S, song_id: str, steady: bool = True) -> BeatAnalysis | None:
 @router.get("/songs/{song_id}/chords")
 def song_chords(s: S, song_id: str, level: ChordLevel = "standard") -> ChordAnalysis | None:
     return s.store.chords(s.library.get(song_id).id, level)
+
+
+@router.get("/songs/{song_id}/tab")
+def song_tab(s: S, song_id: str, steady: bool = True) -> TabAnalysis | None:
+    """Needs beats, separated instruments and Guitab. None until all three are there."""
+    return s.store.tab(song_id, s.library.get(song_id).duration, steady)
 
 
 @router.get("/songs/{song_id}/stems")

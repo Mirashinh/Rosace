@@ -36,6 +36,22 @@ def stereo_noise(seconds: float, rate: int = RATE) -> np.ndarray:
     return rng.normal(size=(round(seconds * rate), 2)) * [0.2, 0.05]
 
 
+def plucks(notes: list[tuple[int, float]], seconds: float, rate: int = RATE) -> np.ndarray:
+    """Plucked strings (Karplus-Strong) at (MIDI pitch, time)."""
+    from scipy.signal import lfilter
+
+    out, rng = np.zeros(round(seconds * rate)), np.random.default_rng(0)
+    for pitch, time in notes:
+        period = round(rate / (440 * 2 ** ((pitch - 69) / 12)) - 0.5)
+        start = round(time * rate)
+        burst = np.zeros(min(round(0.8 * rate), len(out) - start))
+        burst[:period] = rng.uniform(-1, 1, period)
+        loop = np.zeros(period + 2)
+        loop[0], loop[period], loop[period + 1] = 1, -0.498, -0.498
+        out[start : start + len(burst)] += 0.5 * lfilter([0.5, 0.5], loop, burst)
+    return out
+
+
 def write(path: Path, samples: np.ndarray, rate: int = RATE) -> Path:
     """Write WAV directly, or any other format through ffmpeg."""
     if path.suffix == ".wav":

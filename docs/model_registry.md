@@ -28,6 +28,18 @@ Checked on 2026-12-24. "Verified" means that it ran here, not that it is accurat
 | Verified | Stems aligned to the sample with the recording; MPS equals CPU within 100 dB |
 | Limitations | Experimental according to its authors. Piano leaks and has artefacts. All guitars together. Separation quality has not been judged by ear here. |
 
+### For tabs
+
+| | BS-RoFormer SW | Guitab E25 | MuScriptor Medium |
+|---|---|---|---|
+| Purpose | Six stems, cleaner guitar than Demucs | Strings and frets | Second opinion on the notes |
+| Code | [MSST](https://github.com/ZFTurbo/Music-Source-Separation-Training) `749d161`, MIT | [guitab](https://github.com/DanieleMorotti/guitab) `b2537dc`, MIT | [muscriptor](https://github.com/muscriptor/muscriptor) 0.4.0, MIT |
+| Weights | 699 MB | 25 MB | 1.2 GB, downloaded by hand after accepting the licence |
+| Weights licence | **Unknown** | **CC BY-NC-SA 4.0** | **CC BY-NC 4.0** |
+| Device | MPS, half precision | MPS | MPS, half precision |
+| Verified | Reduced network equals the original exactly | GPU and CPU give the same notes | Timing on test signals; pitches only on real music |
+| Limitations | Slow. Optional. | Solo guitar in standard tuning; weak with other instruments | No strings or frets. Unreliable on the full mix here. |
+
 **Optional, chosen per song:** Beat This! `final0`, "large" (81 MB, same source and licence, SHA-256
 `8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331`, holds only tensors). Better on
 one real song and slightly worse on another: see [benchmarks.md](benchmarks.md).
@@ -36,11 +48,9 @@ one real song and slightly worse on another: see [benchmarks.md](benchmarks.md).
 
 | Model | Milestone | Weights | Licence | Notes |
 |---|---|---|---|---|
-| [Guitab E25](https://github.com/DanieleMorotti/guitab) | 4 | 25 MB, safetensors | Code MIT, **weights CC BY-NC-SA 4.0** | Trained on solo steel-string guitar. Author reports about 85 % of notes right on clean recordings and has not tested heavy distortion. No results given for separated stems; a first trial here was promising, see [benchmarks](benchmarks.md). Runs with the libraries already installed. Standard tuning only. |
-| [MuScriptor](https://github.com/muscriptor/muscriptor) small, medium | 5 | 412 MB, 1.2 GB | Code MIT, **weights CC BY-NC 4.0** | Requires a Hugging Face login and accepting the licence (automatic approval). |
 | [Klangio strumming](https://github.com/Klangio/guitar-strumming-transcription) | 5 | 134 MB, Git LFS | Apache 2.0 | Acoustic strumming. Checkpoint not yet inspected for safety. |
 
-**Non-commercial weights:** Guitab, MuScriptor and probably Demucs cannot be used if GuitarAI is ever sold.
+**Non-commercial weights:** Guitab, MuScriptor, probably Demucs, and BS-RoFormer SW with its unknown licence cannot be used if GuitarAI is ever sold.
 
 ## Future candidates, not verified
 

@@ -136,6 +136,42 @@ class StemAnalysis(BaseModel):
     run: ModelRun
 
 
+class TabNote(BaseModel):
+    string: int  # 1 is the high E
+    fret: int
+    tied: bool  # still sounding, not struck again
+    sure: bool | None  # heard by both models; None when only one model listened
+
+
+class TabBeat(BaseModel):
+    """One column of the tab. No notes means a rest."""
+
+    start: float
+    value: int  # 1 whole, 2 half, 4 quarter, up to 32
+    dots: int
+    triplet: bool
+    notes: list[TabNote]
+
+
+class TabBar(BaseModel):
+    number: int
+    start: float
+    end: float
+    beats: int
+    content: list[TabBeat]
+
+
+class TabAnalysis(BaseModel):
+    bars: list[TabBar]
+    notes: int
+    sure: int
+    left_out: int  # impossible to play, or outside every bar
+    tuning: list[int]  # MIDI pitch of the open strings, high E first
+    run: ModelRun
+    second: ModelRun | None  # the second opinion, if it was asked
+    separator: str  # what isolated the guitar
+
+
 class Job(BaseModel):
     id: str
     song_id: str
@@ -165,6 +201,7 @@ class ModelInfo(BaseModel):
     weights_license: str
     size_bytes: int
     installed: bool
+    manual_page: str | None  # where to accept a licence and download it by hand
 
 
 class Health(BaseModel):

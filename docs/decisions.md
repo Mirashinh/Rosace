@@ -128,3 +128,33 @@ the original never has to play next to its stems. The model's own "other" stays 
 Demucs always returns six stems. One that is 25 dB below the recording is mostly leakage, so the
 mixer dims it, and rests are not read from such a guitar. The limit is a choice, set after seeing
 three songs: present instruments were at most 21 dB below, absent ones at least 32 dB.
+
+### 23. Two models write one tab
+Measured on a known guitar ([benchmarks](benchmarks.md)): Guitab alone found 85% of the notes, both
+together 92 to 97%. A note both hear is almost always right, so the others are drawn paler. A note
+only MuScriptor hears must leave a trace in Guitab's probabilities (0.2). Without that rule, sounds
+of other instruments that Demucs leaves in the guitar became notes.
+
+### 24. BS-RoFormer SW is offered, not the default
+It gives a much cleaner guitar and clearly better tabs. But its licence is unknown, the original
+author's page is gone, and it takes about a third of the song's length. The interface says so. Its
+network is included in reduced form and gives bit-for-bit the same output as the original code. Half
+precision makes it twice as fast, with a difference of about -60 dB.
+
+### 25. Rhythm: places per beat, chosen by fit
+Each beat is divided in 4, 3, 8 or 6, whichever explains its notes best, and finer divisions cost
+more. Places closer than 90 ms are not used, because they split a strum into separate notes. The
+grid comes from the detected beats, so it follows the player and also inherits beat mistakes.
+
+### 26. Positions by dynamic programming
+For each chord all fingerings a hand can hold are scored: Guitab's probability of each position
+first, then the stretch and the movement from the chord before. MuScriptor's notes get their
+strings this way. What no hand can play is left out and counted, never silently changed.
+
+### 27. Drop D is recognised, other tunings are not
+Guitab only knows standard tuning. If MuScriptor hears enough notes just below the low E, the sixth
+string is taken as D and its frets are shifted. Found on a real recording with 55 low Ds.
+
+### 28. alphaTab draws, and exports to Guitar Pro
+It reads its own text format, so none of its types reach the rest of the app. Its player is off. It
+is MPL-2.0, its music font Bravura is OFL, and it loads only when a tab is shown (1.3 MB).
