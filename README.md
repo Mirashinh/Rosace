@@ -38,7 +38,7 @@ models; after that, everything except YouTube links works offline.
 - **Tabs** shows strings and frets, **Both** shows them under the chord grid. Press **Make a better
   tab** (about half the song's length) or **Make a quick tab**. Click a note to go there, drag across
   bars to loop, and save the result for Guitar Pro. A tab is a first draft to correct by ear. Paler
-  notes are less certain. Standard and Drop D tuning only.
+  notes are less certain, and **Guitab only** shows the tab without the second opinion. Standard and Drop D tuning only.
 - Settings lists all keyboard shortcuts.
 
 Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. The

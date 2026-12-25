@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useActiveIndex, useFrame } from '../../audio/usePosition';
 import { toAlphaTex } from '../../lib/alphatex';
 import { indexAt } from '../../lib/time';
-import { IconButton } from '../../lib/ui';
-import { engine, useApp } from '../../services/store';
-import type { ChordEvent, TabAnalysis } from '../../types/music';
+import { Button, IconButton, Segments } from '../../lib/ui';
+import { engine, isBusy, useApp } from '../../services/store';
+import type { ChordEvent, TabAnalysis, TabReading } from '../../types/music';
 import type { BarBox, Place } from './score';
+import { CLEANER } from './TabPrompt';
 
 type Tools = typeof import('./score');
 type Score = ReturnType<Tools['readScore']>;
@@ -233,17 +234,44 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
 
 const LOW_D = 38;
 
+const READINGS: { id: TabReading; label: string; hint: string }[] = [
+  { id: 'combined', label: 'Combined', hint: 'Notes checked by two models' },
+  { id: 'guitab', label: 'Guitab only', hint: 'What Guitab hears, on the strings where it hears it' },
+];
+
 function Legend({ tab }: { tab: TabAnalysis }) {
-  const left =
-    (tab.left_out ? `, ${tab.left_out} left out` : '') + (tab.tuning[5] === LOW_D ? ', Drop D tuning' : '');
-  if (!tab.second) return <p className="truncate">{`${tab.notes} notes${left}. A first draft to correct by ear.`}</p>;
-  const share = Math.round((100 * tab.sure) / Math.max(tab.notes, 1));
+  const quick = useApp((s) => s.stems?.run.model_id !== CLEANER);
+  const cleaner = useApp((s) => s.health?.models.find((m) => m.id === CLEANER));
+  const busy = useApp((s) => Object.values(s.jobs).some(isBusy));
+  const { makeTab, setTabReading } = useApp.getState();
+  const pale = tab.second !== null && tab.sure < tab.notes;
+  const download = cleaner?.installed ? '' : ` (${Math.ceil((cleaner?.size_bytes ?? 0) / 1e6)} MB download)`;
   return (
-    <p
-      className="truncate"
-      title={`Two models listened to the guitar. ${share}% of the notes were heard by both; the paler ones by only one.`}
-    >
-      {tab.notes} notes{left}. <span className="text-faint">Paler notes</span> are less certain.
-    </p>
+    <div className="flex min-w-0 items-center gap-3">
+      {tab.has_second && (
+        <div role="radiogroup" aria-label="Notes">
+          <Segments options={READINGS} value={tab.reading} onChange={(id) => void setTabReading(id)} />
+        </div>
+      )}
+      <p className="truncate">
+        {tab.notes} notes{tab.tuning[5] === LOW_D && ', Drop D'}
+        {tab.left_out > 0 && `, ${tab.left_out} left out`}
+        {pale && (
+          <>
+            . <span className="text-faint">Paler ones</span> are less certain
+          </>
+        )}
+      </p>
+      {quick && cleaner && (
+        <Button
+          className="h-6 shrink-0 px-2 text-[12px]"
+          disabled={busy}
+          title={`This tab was made from a guitar that still contains other instruments. ${cleaner.name} isolates it better, in about a third of the song’s length${download}. Private use only: its licence is unclear.`}
+          onClick={() => void makeTab(CLEANER)}
+        >
+          {busy ? 'Working' : 'Make a better tab'}
+        </Button>
+      )}
+    </div>
   );
 }

@@ -92,7 +92,7 @@ function TabModule() {
   const tab = useApp((s) => s.tab);
   const jobs = useApp((s) => s.jobs);
   const second = useApp((s) => s.health?.models.find((m) => m.kind === 'notes'));
-  const { analyze, cancel, makeTab } = useApp.getState();
+  const { analyze, cancel, setView } = useApp.getState();
   const open = [jobs.tab, jobs.notes].filter(isBusy);
   const running = open.find((job) => job?.status === 'running') ?? open[0];
   const failed = [jobs.tab, jobs.notes].find((job) => job?.status === 'failed');
@@ -115,7 +115,8 @@ function TabModule() {
             <RotateCcw size={14} />
           </IconButton>
         ) : (
-          <Button className="h-7 px-2.5 text-[12px]" onClick={() => void makeTab()}>
+          // The tab view explains the choice between a quick and a better tab.
+          <Button className="h-7 px-2.5 text-[12px]" onClick={() => setView('tabs')}>
             Make
           </Button>
         )}

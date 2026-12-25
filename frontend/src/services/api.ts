@@ -9,6 +9,7 @@ import type {
   StemAnalysis,
   StemName,
   TabAnalysis,
+  TabReading,
 } from '../types/music';
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
@@ -88,8 +89,8 @@ export const api = {
     new Int8Array(await (await call(`/songs/${id}/peaks`)).arrayBuffer()),
   guitarPeaks: async (id: string) =>
     new Int8Array(await (await call(`/songs/${id}/stems/guitar/peaks`)).arrayBuffer()),
-  tab: (id: string, steady: boolean) =>
-    request<TabAnalysis | null>(`/songs/${id}/tab?steady=${steady}`),
+  tab: (id: string, steady: boolean, reading: TabReading) =>
+    request<TabAnalysis | null>(`/songs/${id}/tab?steady=${steady}&reading=${reading}`),
   stems: (id: string) => request<StemAnalysis | null>(`/songs/${id}/stems`),
   /** The run is only there to give every separation its own address. */
   stemUrl: (id: string, stem: StemName, run: string) => `/api/songs/${id}/stems/${stem}/audio?run=${run}`,

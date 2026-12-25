@@ -3,8 +3,9 @@
 A view like the others: the stored predictions are never changed. Three steps:
 
 1. ``combine``: the notes Guitab and MuScriptor hear become one list. A note both hear is sure.
-   One that only MuScriptor hears needs at least a trace in Guitab's probabilities; without that
-   rule, sounds of other instruments left in the stem became guitar notes.
+   If the guitar was isolated cleanly, notes of one model are added too, provided MuScriptor's
+   leave at least a trace in Guitab's probabilities. Otherwise only sure notes are kept: in a
+   stem with traces of trumpets and strings, most of the others were not guitar.
 2. ``quantize``: every note goes to a place in its beat, in 24ths, so both sixteenths and
    triplets are exact. The detected beats give the grid, so it follows the player.
 3. ``choose_positions``: strings and frets for the whole song by dynamic programming. Guitab's
@@ -37,10 +38,12 @@ LATENESS = 0.008  # MuScriptor is this much earlier than Guitab, on average
 TICKS = 24  # per beat
 STEPS = {4: 0.0, 3: 2.0, 8: 6.0, 6: 8.0}  # places per beat, and what each costs to use
 JITTER = 0.03  # seconds a note may stray from its place without meaning anything
+TRIPLET_SONG = 0.1  # below this share of beats, a triplet is a wobble in the timing
 CRUSHED = 6.0  # two notes clearly apart that would land on one place
 APART = 0.06
 FASTEST = 0.09  # seconds between places; finer ones would split a strum into separate notes
 
+OVERRULE = 4.0  # to move a note away from the string where Guitab hears it
 HIGHEST_FRET = 19
 REACH = 4  # frets a hand spans comfortably
 LONGEST_REACH = 6
@@ -52,6 +55,7 @@ class Heard:
     onset: float
     offset: float
     sure: bool | None  # heard by both models; None when only one model listened
+    string: int | None = None  # where Guitab hears it
 
 
 @dataclass
@@ -97,9 +101,14 @@ def _seen(tab: RawTab, note: Heard, tuning: dict[int, int]) -> dict[tuple[int, i
     }
 
 
-def combine(tab: RawTab, other: RawNotes | None, tuning: dict[int, int] = STANDARD) -> list[Heard]:
+def combine(
+    tab: RawTab,
+    other: RawNotes | None,
+    tuning: dict[int, int] = STANDARD,
+    clean: bool = True,
+) -> list[Heard]:
     first = [
-        Heard(n["pitch"], n["onset"], n["offset"], None)
+        Heard(n["pitch"], n["onset"], n["offset"], None, n["string"])
         for n in extract_notes(
             tab.frets.astype(np.float32), tab.onsets.astype(np.float32), {"onset": STRUCK}
         )
@@ -122,16 +131,19 @@ def combine(tab: RawTab, other: RawNotes | None, tuning: dict[int, int] = STANDA
             close.remove(twin)
             end = max(note.offset, twin.offset)
             # MuScriptor's starts sit closer to the beat, so its timing is used.
-            shared.append(Heard(note.pitch, twin.onset, end, True))
+            shared.append(Heard(note.pitch, twin.onset, end, True, note.string))
         else:
             alone.append(replace(note, sure=False))
+    # Guitab cannot hear below its lowest string, so there MuScriptor is on its own.
+    below = [n for notes in by_pitch.values() for n in notes if tuning[6] <= n.pitch < STANDARD[6]]
+    if not clean:
+        return _without_echoes(shared + [replace(note, sure=False) for note in below])
+    alone += [replace(note, sure=False) for note in below]
     alone += [
         replace(note, sure=False)
         for notes in by_pitch.values()
         for note in notes
-        # Guitab cannot see anything below its lowest string.
-        if tuning[6] <= note.pitch < STANDARD[6]
-        or max(_seen(tab, note, tuning).values(), default=0) >= TRACE
+        if note.pitch >= STANDARD[6] and max(_seen(tab, note, tuning).values(), default=0) >= TRACE
     ]
 
     return _without_echoes(shared + sorted(alone, key=lambda n: n.onset))
@@ -158,12 +170,14 @@ def _beat_edges(measure: Measure, beats: np.ndarray) -> np.ndarray:
     return np.append(inside, measure.end)
 
 
-def _place(notes: list[Heard], start: float, end: float) -> dict[int, int]:
-    """The best place of each note within one beat: index -> ticks, up to and including 24."""
+def _place(
+    notes: list[Heard], start: float, end: float, allowed: dict[int, float] = STEPS
+) -> list[int]:
+    """The best place of each note within one beat, in ticks up to and including 24."""
     where = np.array([(n.onset - start) / (end - start) for n in notes])
     onsets = np.array([n.onset for n in notes])
     best, chosen = np.inf, np.zeros(len(notes), int)
-    for steps, cost in STEPS.items():
+    for steps, cost in allowed.items():
         if steps > 4 and (end - start) / steps < FASTEST:
             continue
         places = np.clip(np.round(where * steps), 0, steps).astype(int)
@@ -174,34 +188,45 @@ def _place(notes: list[Heard], start: float, end: float) -> dict[int, int]:
             cost += CRUSHED * (here.max() - here.min() > APART)
         if cost < best:
             best, chosen = cost, places * (TICKS // steps)
-    return dict(enumerate(chosen.tolist()))
+    return chosen.tolist()
+
+
+def _allowed_steps(beats: list[tuple[list[Heard], float, float]]) -> dict[int, float]:
+    """Triplets only in songs that really use them."""
+    placed = [_place(*beat) for beat in beats]
+    inside = [places for places in placed if any(tick % TICKS for tick in places)]
+    thirds = sum(any(tick % 3 for tick in places) for places in inside)
+    if thirds >= TRIPLET_SONG * len(inside):
+        return STEPS
+    return {steps: cost for steps, cost in STEPS.items() if steps % 3}
 
 
 def quantize(
     notes: list[Heard], measures: list[Measure], beats: np.ndarray
 ) -> tuple[list[Group], int]:
     """Groups in time order, and how many notes lie outside every bar."""
-    groups: dict[tuple[int, int], Group] = {}
-    placed = 0
+    spans = []  # every beat with notes: bar, beat, its notes, start, end
     for index, measure in enumerate(measures):
-        edges = _beat_edges(measure, beats)
-        # A note just before the bar line belongs to the 1 that follows.
-        for beat, (start, end) in enumerate(itertools.pairwise(edges)):
-            here = [n for n in notes if start <= n.onset < end]
-            placed += len(here)
-            if not here:
-                continue
-            for i, tick in _place(here, start, end).items():
-                bar, tick = index, beat * TICKS + tick
-                if tick == measure.beats * TICKS and index + 1 < len(measures):
-                    bar, tick = index + 1, 0
-                tick = min(tick, measure.beats * TICKS - TICKS // 4) if bar == index else tick
-                group = groups.setdefault((bar, tick), Group(bar, tick, []))
-                same = [n for n in group.notes if n.pitch == here[i].pitch]
-                if not same:
-                    group.notes.append(here[i])
-                elif here[i].sure and not same[0].sure:
-                    group.notes[group.notes.index(same[0])] = here[i]
+        for beat, (start, end) in enumerate(itertools.pairwise(_beat_edges(measure, beats))):
+            if here := [n for n in notes if start <= n.onset < end]:
+                spans.append((index, beat, here, start, end))
+    allowed = _allowed_steps([span[2:] for span in spans])
+
+    groups: dict[tuple[int, int], Group] = {}
+    for index, beat, here, start, end in spans:
+        length = measures[index].beats * TICKS
+        for note, inside in zip(here, _place(here, start, end, allowed), strict=True):
+            bar, tick = index, beat * TICKS + inside
+            if tick == length:  # just before the bar line: it belongs to the 1 that follows
+                last = index + 1 == len(measures)
+                bar, tick = (index, length - TICKS // 4) if last else (index + 1, 0)
+            group = groups.setdefault((bar, tick), Group(bar, tick, []))
+            same = next((n for n in group.notes if n.pitch == note.pitch), None)
+            if same is None:
+                group.notes.append(note)
+            elif note.sure and not same.sure:
+                group.notes[group.notes.index(same)] = note
+    placed = sum(len(span[2]) for span in spans)
     return [groups[key] for key in sorted(groups)], len(notes) - placed
 
 
@@ -209,9 +234,11 @@ def quantize(
 
 
 def _evidence(tab: RawTab, note: Heard, tuning: dict[int, int]) -> dict[tuple[int, int], float]:
-    """Every position of this pitch and what it costs."""
+    """Every position of this pitch and what it costs. Guitab's own choice is hard to overrule."""
     return {
-        (string, fret): -float(np.log(max(seen, 0.02))) + 0.04 * fret
+        (string, fret): -float(np.log(max(seen, 0.02)))
+        + 0.04 * fret
+        + (OVERRULE if note.string not in (None, string) else 0)
         for (string, fret), seen in _seen(tab, note, tuning).items()
     }
 
@@ -351,11 +378,13 @@ def write_bars(groups: list[Group], measures: list[Measure], beats: np.ndarray) 
                 break
             write(at, group.tick, None)
             until = following.tick if following else length
-            # A note that stops well before the next one is followed by a rest.
+            # Only a silence of a whole beat is written as a rest. Shorter ones clutter the
+            # page, and a guitarist lets the note ring.
             sounding = max(n.offset for n in group.notes)
             halves = (t for t in range(TICKS // 2, until, TICKS // 2) if t > group.tick)
             clean = (t for t in halves if t % TICKS == 0 or t // TICKS not in triplet)
             end = next((t for t in clean if time(t) >= sounding - 0.04), until)
+            end = end if until - end >= TICKS else until
             write(group.tick, end, group)
             at = end
         write(at, length, None)
@@ -381,10 +410,18 @@ class Tab:
 
 
 def build_tab(
-    tab: RawTab, other: RawNotes | None, measures: list[Measure], beats: np.ndarray
+    tab: RawTab,
+    other: RawNotes | None,
+    measures: list[Measure],
+    beats: np.ndarray,
+    clean: bool = True,
 ) -> Tab:
+    """``clean``: whether the guitar was isolated well enough to trust a single model.
+
+    Without ``other`` this is what Guitab hears: its notes, on its strings.
+    """
     tuning = find_tuning(other)
-    groups, outside = quantize(combine(tab, other, tuning), measures, beats)
+    groups, outside = quantize(combine(tab, other, tuning, clean), measures, beats)
     unplayable = choose_positions(groups, tab, tuning)
     notes = [n for g in groups for n in g.notes]
     return Tab(

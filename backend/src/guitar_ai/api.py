@@ -36,6 +36,7 @@ from .schemas import (
     SongUpdate,
     StemAnalysis,
     TabAnalysis,
+    TabReading,
     YouTubeImport,
 )
 from .youtube import ImportCancelled, watch_url
@@ -185,9 +186,11 @@ def song_chords(s: S, song_id: str, level: ChordLevel = "standard") -> ChordAnal
 
 
 @router.get("/songs/{song_id}/tab")
-def song_tab(s: S, song_id: str, steady: bool = True) -> TabAnalysis | None:
+def song_tab(
+    s: S, song_id: str, steady: bool = True, reading: TabReading = "combined"
+) -> TabAnalysis | None:
     """Needs beats, separated instruments and Guitab. None until all three are there."""
-    return s.store.tab(song_id, s.library.get(song_id).duration, steady)
+    return s.store.tab(song_id, s.library.get(song_id).duration, steady, reading)
 
 
 @router.get("/songs/{song_id}/stems")

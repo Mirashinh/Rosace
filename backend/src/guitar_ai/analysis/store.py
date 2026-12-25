@@ -25,6 +25,7 @@ from ..schemas import (
     ModelRun,
     StemAnalysis,
     TabAnalysis,
+    TabReading,
     TempoSection,
 )
 from .chords import build_chords, count_raw
@@ -79,6 +80,10 @@ def save_raw(folder: Path, raw: Raw, audio: Path) -> None:
         }
     extras = {f"extra_{name}": value for name, value in raw.extras.items()}
     np.savez_compressed(folder / "raw.npz", **arrays, **extras)
+
+
+# Separators whose guitar has so little of other instruments that one model may add notes alone.
+CLEAN_GUITAR = {"bs-roformer-sw"}
 
 
 def _rms(samples: np.ndarray) -> float:
@@ -237,13 +242,20 @@ class AnalysisStore:
             run=run,
         )
 
-    def tab(self, song_id: str, duration: float, steady: bool = True) -> TabAnalysis | None:
+    def tab(
+        self,
+        song_id: str,
+        duration: float,
+        steady: bool = True,
+        reading: TabReading = "combined",
+    ) -> TabAnalysis | None:
         found, tracked = self._active(song_id, "tab"), self._active(song_id, "beats")
         stems = self._active_row(song_id, "stems")
         if not (found and tracked and stems):
             return None
         run, raw = found
-        second = self._active(song_id, "notes")
+        checked = self._active(song_id, "notes")
+        second = checked if reading == "combined" else None
         separator = ModelRun.model_validate_json(stems["info"])
         view = (
             _steady(tracked[1])
@@ -259,8 +271,10 @@ class AnalysisStore:
             notes,
             measures,
             np.asarray(view.beats),
+            clean=separator.model_id in CLEAN_GUITAR,
         )
         return TabAnalysis(
+            reading=reading,
             bars=tab.bars,
             notes=tab.notes,
             sure=tab.sure,
@@ -268,6 +282,7 @@ class AnalysisStore:
             tuning=[tab.tuning[string] for string in range(1, 7)],
             run=run,
             second=second[0] if second else None,
+            has_second=checked is not None,
             separator=separator.model_name,
         )
 

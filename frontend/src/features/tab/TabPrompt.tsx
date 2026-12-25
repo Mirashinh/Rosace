@@ -2,7 +2,8 @@ import { Guitar, LoaderCircle } from 'lucide-react';
 import { Button, Meter } from '../../lib/ui';
 import { isBusy, useApp } from '../../services/store';
 
-const CLEANER = 'bs-roformer-sw';
+/** The separator that gives the best tabs. */
+export const CLEANER = 'bs-roformer-sw';
 const STEPS = ['beats', 'stems', 'tab', 'notes'] as const;
 
 /** What stands in place of a tab that does not exist yet. */

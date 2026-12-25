@@ -250,3 +250,20 @@ Time for whole songs, from the button to the finished tab:
 | 361 s, Demucs | 21 s | 3 s | 43 s | 67 s |
 
 Rhythm, strings and frets have not been compared with a correct tab.
+
+## Why the first tabs were worse than Guitab
+
+"Risk It All" from the Demucs guitar. The referee is what Guitab and MuScriptor hear in the cleaner
+BS-RoFormer SW guitar, which is a better guess, not the truth.
+
+| | 0:00 to 1:00, few instruments | 1:00 to the end, full band |
+|---|---|---|
+| Guitab | found 88%, not wrong 78% | found 81%, not wrong 45% |
+| First combination | 91%, 76% | 89%, 39% |
+| Only what both hear (now) | 87%, 95% | 77%, 62% |
+
+The first combination also moved 113 of Guitab's 1019 notes to another string (now 8 of the notes it
+keeps, and 20 in "Guitab only"), and wrote accidental triplets and short rests.
+
+The known-guitar test did not show this, because its band has no instrument that sounds like a
+guitar: there the first combination scored better (F1 0.83 against 0.80).

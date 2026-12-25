@@ -1,6 +1,6 @@
 import { AudioLines, LoaderCircle } from 'lucide-react';
 import { lazy, Suspense, useMemo } from 'react';
-import { Button, Meter } from '../../lib/ui';
+import { Button, Meter, Segments } from '../../lib/ui';
 import { isBusy, useApp, type View } from '../../services/store';
 import type { BeatEvent, ChordEvent, Measure, ChordLevel } from '../../types/music';
 import { TabPrompt } from '../tab/TabPrompt';
@@ -135,32 +135,6 @@ function ViewControl() {
   return (
     <div role="radiogroup" aria-label="View">
       <Segments options={VIEWS} value={view} onChange={setView} />
-    </div>
-  );
-}
-
-function Segments<T extends string>(props: {
-  options: { id: T; label: string; hint: string }[];
-  value: T;
-  onChange: (id: T) => void;
-}) {
-  return (
-    <div className="flex rounded-control bg-surface p-0.5">
-      {props.options.map(({ id, label, hint }) => (
-        <button
-          key={id}
-          type="button"
-          role="radio"
-          aria-checked={props.value === id}
-          title={hint}
-          onClick={() => props.onChange(id)}
-          className={`h-6 rounded-[4px] px-2.5 whitespace-nowrap transition-colors ${
-            props.value === id ? 'bg-hover text-ink' : 'hover:text-ink'
-          }`}
-        >
-          {label}
-        </button>
-      ))}
     </div>
   );
 }

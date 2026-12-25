@@ -104,6 +104,19 @@ def test_a_short_note_is_followed_by_a_rest():
     assert not rest[0].notes
 
 
+def test_a_gap_of_half_a_beat_is_not_a_rest():
+    bars, *_ = tab(heard((0, 5, 3, 0.2), (0.5, 5, 5, 0.2), (1.0, 5, 3, 1.0)))
+    assert all(column.notes for column in bars[0].content)
+
+
+def test_a_single_wobble_is_not_a_triplet():
+    # Straight eighths for two bars, one of them played late enough to look like a triplet
+    times = [i * BEAT / 2 for i in range(32)]
+    times[5] += 0.08
+    bars, *_ = tab(heard(*[(t, 5, 3 + i % 3, 0.2) for i, t in enumerate(times)]))
+    assert not any(column.triplet for bar in bars for column in bar.content)
+
+
 def test_two_models_agree_or_not():
     raw = heard((0, 5, 3, 0.4), (0.5, 4, 2, 0.4))  # C3 and E3
     faint = heard((1.0, 3, 0, 0.4), strength=0.3)  # too weak to be a note by itself
@@ -189,3 +202,23 @@ def test_drop_d_is_recognised_by_its_low_notes():
     # One stray low note is a mistake of the model, not a tuning.
     few = build_tab(raw, second(low[0], (40, 3.0, 3.4)), MEASURES, BEATS)
     assert few.tuning[6] == 40 and few.notes == 1
+
+
+def test_other_instruments_are_kept_out_of_a_leaky_guitar():
+    raw = heard((0, 5, 3, 0.4), (0.5, 4, 2, 0.4), (1.0, 3, 0, 0.4))
+    raw.frets[round(FPS) : round(1.4 * FPS), STRINGS.index(3), 1] = 0.3
+    raw.onsets[round(FPS)] = 0
+    other = second((48, 0.0, 0.4), (55, 1.0, 1.4))
+    assert [n.pitch for n in combine(raw, other, clean=True)] == [48, 52, 55]
+    assert [n.pitch for n in combine(raw, other, clean=False)] == [48]
+    # With one model there is nothing to compare, so its notes stay.
+    assert [n.pitch for n in combine(raw, None, clean=False)] == [48, 52]
+
+
+def test_guitab_keeps_its_strings_even_when_another_is_easier():
+    # High on the neck between open position notes: easier elsewhere, but this is what it hears
+    notes = [(0, 5, 3, 0.4), (0.5, 4, 14, 0.4), (1.0, 5, 3, 0.4)]
+    raw = heard(*notes)
+    raw.frets[round(0.5 * FPS) : round(0.9 * FPS), STRINGS.index(1), 1] = 0.6
+    bars, *_ = tab(raw)
+    assert [n for _, n in columns(bars[0])[0]] == [[(5, 3)], [(4, 14)], [(5, 3)]]

@@ -185,6 +185,10 @@ def test_a_tab_belongs_to_the_separation_it_was_made_from(
     assert (first["notes"], first["sure"], first["separator"]) == (1, 1, "Demucs 6 stems")
     assert first["bars"][0]["content"][1]["notes"][0]["fret"] == 3
 
+    alone = client.get(f"/api/songs/{song['id']}/tab", params={"reading": "guitab"}).json()
+    assert (alone["reading"], alone["second"], alone["notes"]) == ("guitab", None, 1)
+    assert alone["has_second"]
+
     # Another separation has no tab yet. Going back finds the first one again.
     analyze(client, song, kinds=["stems"], models={"stems": roformer})
     wait_for(song["id"], "done")

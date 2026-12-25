@@ -17,6 +17,8 @@ from pydantic import BaseModel, Field
 from .models.base import AnalysisKind, StemName
 
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
+# "combined": the best tab of everything known. "guitab": exactly what Guitab hears.
+TabReading = Literal["combined", "guitab"]
 ChordLevel = Literal["standard", "simple", "beginner"]
 
 
@@ -162,13 +164,15 @@ class TabBar(BaseModel):
 
 
 class TabAnalysis(BaseModel):
+    reading: TabReading
     bars: list[TabBar]
     notes: int
     sure: int
     left_out: int  # impossible to play, or outside every bar
     tuning: list[int]  # MIDI pitch of the open strings, high E first
     run: ModelRun
-    second: ModelRun | None  # the second opinion, if it was asked
+    second: ModelRun | None  # the second opinion, if it was used
+    has_second: bool  # whether there is one to use
     separator: str  # what isolated the guitar
 
 

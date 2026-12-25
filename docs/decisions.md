@@ -132,8 +132,12 @@ three songs: present instruments were at most 21 dB below, absent ones at least 
 ### 23. Two models write one tab
 Measured on a known guitar ([benchmarks](benchmarks.md)): Guitab alone found 85% of the notes, both
 together 92 to 97%. A note both hear is almost always right, so the others are drawn paler. A note
-only MuScriptor hears must leave a trace in Guitab's probabilities (0.2). Without that rule, sounds
-of other instruments that Demucs leaves in the guitar became notes.
+only MuScriptor hears must leave a trace in Guitab's probabilities (0.2).
+
+That only works for a clean guitar. With Demucs, on a song with trumpets and strings, the owner
+found the combination worse than Guitab, and it was: 39% of the notes after the first minute fitted
+the clean separation, against 45% for Guitab. So from a Demucs guitar only notes that both models
+hear are kept (62%). "Guitab only" always shows what Guitab hears by itself, for comparison.
 
 ### 24. BS-RoFormer SW is offered, not the default
 It gives a much cleaner guitar and clearly better tabs. But its licence is unknown, the original
@@ -143,13 +147,15 @@ precision makes it twice as fast, with a difference of about -60 dB.
 
 ### 25. Rhythm: places per beat, chosen by fit
 Each beat is divided in 4, 3, 8 or 6, whichever explains its notes best, and finer divisions cost
-more. Places closer than 90 ms are not used, because they split a strum into separate notes. The
+more. Triplets are only used if at least a tenth of the beats want them; otherwise they are wobbles
+in the timing. Only a silence of a whole beat becomes a rest. Places closer than 90 ms are not used, because they split a strum into separate notes. The
 grid comes from the detected beats, so it follows the player and also inherits beat mistakes.
 
 ### 26. Positions by dynamic programming
 For each chord all fingerings a hand can hold are scored: Guitab's probability of each position
-first, then the stretch and the movement from the chord before. MuScriptor's notes get their
-strings this way. What no hand can play is left out and counted, never silently changed.
+first, then the stretch and the movement from the chord before. Moving a note away
+from the string where Guitab hears it is made very expensive: nothing shows that our choice is
+better. MuScriptor's notes get their strings this way. What no hand can play is left out and counted, never silently changed.
 
 ### 27. Drop D is recognised, other tunings are not
 Guitab only knows standard tuning. If MuScriptor hears enough notes just below the low E, the sixth

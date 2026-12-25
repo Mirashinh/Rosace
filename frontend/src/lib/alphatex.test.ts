@@ -36,6 +36,8 @@ const tab: TabAnalysis = {
   tuning: [64, 59, 55, 50, 45, 38],
   run: {} as ModelRun,
   second: null,
+  has_second: false,
+  reading: 'combined',
   separator: 'Demucs',
 };
 tab.bars[0]!.content[5]!.notes[0]!.tied = false;

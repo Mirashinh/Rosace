@@ -110,7 +110,11 @@ export interface TabBeat {
   notes: TabNote[];
 }
 
+/** "combined": the best tab of everything known. "guitab": Guitab's own notes and strings. */
+export type TabReading = 'combined' | 'guitab';
+
 export interface TabAnalysis {
+  reading: TabReading;
   bars: { number: number; start: number; end: number; beats: number; content: TabBeat[] }[];
   notes: number;
   sure: number;
@@ -119,6 +123,7 @@ export interface TabAnalysis {
   tuning: number[];
   run: ModelRun;
   second: ModelRun | null;
+  has_second: boolean;
   separator: string;
 }
 

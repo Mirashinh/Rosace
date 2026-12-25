@@ -24,6 +24,7 @@ import type {
   StemAnalysis,
   StemName,
   TabAnalysis,
+  TabReading,
 } from '../types/music';
 import { api } from './api';
 
@@ -41,6 +42,7 @@ interface Preferences {
   videoSize: VideoSize;
   view: View;
   tabZoom: number;
+  tabReading: TabReading;
   lastSongId: string | null;
 }
 
@@ -70,6 +72,7 @@ function readPreferences(): Preferences {
     videoSize: 'small',
     view: 'chords',
     tabZoom: 1,
+    tabReading: 'combined',
     lastSongId: null,
   };
   try {
@@ -144,6 +147,7 @@ interface AppState extends Preferences {
   makeTab(separator?: string): Promise<void>;
   setView(view: View): void;
   setTabZoom(zoom: number): void;
+  setTabReading(reading: TabReading): Promise<void>;
   setChannel(name: StemName, change: Partial<Channel>): void;
   setPreset(preset: Preset): void;
   setChordLevel(level: ChordLevel): Promise<void>;
@@ -168,9 +172,12 @@ export const useApp = create<AppState>()((set, get) => {
   const loadResult = (kind: AnalysisKind) =>
     kind === 'tab' || kind === 'notes'
       ? forSong(
-          async (id) => ({ steady: get().steadyBeats, tab: await api.tab(id, get().steadyBeats) }),
-          ({ steady, tab }) => {
-            if (steady === get().steadyBeats) set({ tab });
+          async (id) => {
+            const { steadyBeats: steady, tabReading: reading } = get();
+            return { steady, reading, tab: await api.tab(id, steady, reading) };
+          },
+          ({ steady, reading, tab }) => {
+            if (steady === get().steadyBeats && reading === get().tabReading) set({ tab });
           },
         )
       : kind === 'stems'
@@ -306,6 +313,7 @@ export const useApp = create<AppState>()((set, get) => {
           videoSize,
           view,
           tabZoom,
+          tabReading,
           lastSongId,
         } = state;
         const saved = JSON.stringify({
@@ -319,6 +327,7 @@ export const useApp = create<AppState>()((set, get) => {
           videoSize,
           view,
           tabZoom,
+          tabReading,
           lastSongId,
         });
         if (localStorage.getItem(PREFERENCES_KEY) !== saved) {
@@ -564,6 +573,14 @@ export const useApp = create<AppState>()((set, get) => {
     },
     setView: (view) => set({ view }),
     setTabZoom: (tabZoom) => set({ tabZoom }),
+    async setTabReading(tabReading) {
+      set({ tabReading });
+      try {
+        await loadResult('tab');
+      } catch (error) {
+        get().notify(message(error), 'error');
+      }
+    },
     async cancel(kind) {
       const job = get().jobs[kind];
       if (!job) return;

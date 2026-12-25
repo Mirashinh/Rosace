@@ -78,3 +78,30 @@ export function Meter({ value }: { value: number | null }) {
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="text-[12px] font-semibold text-muted">{children}</h2>;
 }
+
+/** One choice out of a few, side by side. */
+export function Segments<T extends string>(props: {
+  options: { id: T; label: string; hint: string }[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="flex rounded-control bg-surface p-0.5">
+      {props.options.map(({ id, label, hint }) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={props.value === id}
+          title={hint}
+          onClick={() => props.onChange(id)}
+          className={`h-6 rounded-[4px] px-2.5 whitespace-nowrap transition-colors ${
+            props.value === id ? 'bg-hover text-ink' : 'hover:text-ink'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
