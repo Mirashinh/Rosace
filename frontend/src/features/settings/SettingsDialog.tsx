@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useApp } from '@/store';
 import { Dialog } from '@/ui/Dialog';
 import { Account } from '../review/Account';
+import { PhoneAccess } from './PhoneAccess';
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'],
@@ -45,6 +46,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <Section title="Editing a tab">
           <Keys list={EDITING} />
         </Section>
+        <Section title="iPhone">
+          <PhoneAccess />
+        </Section>
         <Section title="ChatGPT, for the optional review of a tab">
           <Account />
         </Section>
@@ -66,7 +70,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         </Section>
       </div>
       <p className="pt-4 text-center text-[12px] text-faint">
-        Rosace {health?.version}. Your songs never leave this Mac.
+        Rosace {health?.version}. Your songs stay on this Mac, and on the iPhones you connect.
       </p>
     </Dialog>
   );

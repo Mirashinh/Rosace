@@ -294,3 +294,25 @@ export interface Health {
   ffmpeg: boolean;
   models: ModelInfo[];
 }
+
+export interface Phone {
+  id: string;
+  name: string;
+  paired_at: number;
+  last_seen_at: number | null;
+}
+
+/** Whether iPhones may connect, and the code that lets a new one in. */
+export interface PhoneStatus {
+  on: boolean;
+  /** Of this Mac in the home network, while it is on. */
+  address: string | null;
+  port: number;
+  /** Null once it was used, expired or was guessed at too often. */
+  code: string | null;
+  code_seconds: number | null;
+  /** Address and code together, for the QR code. */
+  link: string | null;
+  phones: Phone[];
+  message: string | null;
+}

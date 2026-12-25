@@ -7,6 +7,7 @@ import type {
   Health,
   Job,
   OriginalTab,
+  PhoneStatus,
   ChordLevel,
   ReviewModel,
   ReviewState,
@@ -140,6 +141,11 @@ export const api = {
     options: { force?: boolean; models?: Partial<Record<AnalysisKind, string>> } = {},
   ) => request<Job[]>(`/songs/${id}/analyze`, send('POST', { kinds, ...options })),
   cancel: (jobId: string) => request<Job>(`/jobs/${jobId}/cancel`, { method: 'POST' }),
+
+  phone: () => request<PhoneStatus>('/phone'),
+  switchPhone: (on: boolean) => request<PhoneStatus>('/phone', send('PUT', { on })),
+  newPhoneCode: () => request<PhoneStatus>('/phone/code', { method: 'POST' }),
+  removePhone: (id: string) => request<PhoneStatus>(`/phone/paired/${id}`, { method: 'DELETE' }),
 
   chatgpt: () => request<ChatGPTStatus>('/chatgpt'),
   signIn: (account: string | null) =>

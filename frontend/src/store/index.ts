@@ -3,6 +3,7 @@ import type { Job, Measure, WrittenTab } from '@/api/types';
 import { createAnalysis, type AnalysisSlice } from './analysis';
 import { createLibrary, type LibrarySlice } from './library';
 import { createNotices, type NoticeSlice } from './notices';
+import { createPhone, type PhoneSlice } from './phone';
 import { createPlayer, type PlayerSlice } from './player';
 import { readPreferences, savePreferences, type Preferences, type View } from './preferences';
 import { createReview, type ReviewSlice } from './review';
@@ -20,7 +21,8 @@ export type AppState = Preferences &
   AnalysisSlice &
   SoundSlice &
   TabSlice &
-  ReviewSlice & {
+  ReviewSlice &
+  PhoneSlice & {
     /** The panel with sound, guitar and advanced settings. Closed until somebody wants it. */
     panelOpen: boolean;
     setView(view: View): void;
@@ -42,6 +44,7 @@ export const useApp = create<AppState>()((set, get) => ({
   ...createSound(set, get),
   ...createTab(set, get),
   ...createReview(set, get),
+  ...createPhone(set, get),
 }));
 
 /** Connect the store to the sound, the server and the saved preferences. Returns how to stop. */
