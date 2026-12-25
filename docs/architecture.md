@@ -89,6 +89,20 @@ reviewed tab ◄─ edits on a copy ◄─ checks ◄──┴── answer ◄�
 (`archive.py`). `tab.py` first arranges notes and then writes bars; the edits are applied to a copy in
 between. The event stream carries named events for the review and the account.
 
+## The iPhone
+
+```
+iPhone app (ios/) ── Wi-Fi, token ──► phone.py, port 8322: only GET, only a list of routes ─► library, store
+browser ───────────── this Mac ─────► main.py, port 8321: everything
+```
+
+Both listeners share one process and the same services, but they are two applications: what is not written in
+`READABLE` does not exist for a phone. The phone downloads the FLAC and the answers as they are, and keeps them.
+
+In the app, `Library` knows the Mac and the saved songs, `SongSession` is one open song, and `Player` plays it. All
+files go through one mixer and one time-pitch unit. `PlaybackPlan` says which samples follow each other; the
+players are scheduled from it, and the position on screen is read back through it.
+
 ## Raw versus interpreted
 
 | Stored, never changed | Computed on request |

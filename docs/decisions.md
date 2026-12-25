@@ -310,3 +310,30 @@ bars can be copied. All of it ends in the same list of corrections as before (de
 `music/` and `tab/` know music and nothing about files or models. `analysis/` knows how to run models and
 where results are. `api/` only translates to HTTP. In the interface, `store/` has one file per role instead
 of one of 840 lines, and components never talk to the server.
+
+### 45. The iPhone gets its own door
+Rosace refused everything but this Mac, and that stays so. Opening the main server to the network would have made
+deleting, importing and the ChatGPT account reachable, with only checks in between. So a second, small application
+listens on its own port and knows only a list of reading routes. It is off until the owner turns it on, uses only the
+private address of Wi-Fi or cable, and closes when that address changes.
+
+- **Pairing:** eight digits, in memory only, for five minutes, one use and five attempts; then a random token
+  of 256 bits, of which the Mac keeps a hash. A new code needs a click, so nobody can keep guessing.
+- **Plain HTTP.** A certificate that iOS accepts without a public domain has to be installed by hand, which nobody
+  would do. *Cost:* somebody on the same network can listen and take the token. The interface says so.
+- **No Bonjour:** any device can claim a name. The QR code carries the address, and the Mac's `.local` name, which
+  macOS announces anyway, for when the router hands out a new address.
+- The QR code is made by our own 200 lines (`ui/qr.ts`), checked with Apple's reader, instead of a new dependency.
+
+### 46. The iPhone app is native, and only for playing
+SwiftUI without packages. A web page on the phone would stop with a locked screen, could not keep songs, and iOS does
+not let a page without HTTPS do much. Finding chords stays on the Mac, where the models are.
+
+- **The sound is downloaded first**, not streamed: it then works without the Mac, and seeking and loops are exact.
+- **Chord rules exist twice.** Sending finished names from the Mac would be less code, but capo, level and rests
+  must work offline. A test writes 170 names, 4200 shapes and four songs from TypeScript, and Swift must agree.
+- **Instruments:** six players start on one named sample. A common start *time* is not enough: opposite recordings
+  then did not cancel out. With one sample they do, to the last one.
+- **Position:** the player's sample time, minus the delays that the system reports. Compared with clicks in the real
+  output of a Mac: within 10 ms, and within 30 ms after the speed changed while playing.
+- Capo changes on the phone stay there. The phone never writes to the Mac.

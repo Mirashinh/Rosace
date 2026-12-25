@@ -3,7 +3,8 @@
 Add a song and see its chords. Rosace shows which chord to play now and which one comes next, in time with
 the music. Slow a song down, loop the hard part, take the guitar out and play it yourself.
 
-Everything runs on your Mac. Recordings are never uploaded. The internet is used only to download models once,
+Everything runs on your Mac. Recordings are never uploaded: they only go to an [iPhone](#on-your-iphone) that you
+connect yourself, over your own Wi-Fi. The internet is used only to download models once,
 when you paste a YouTube link, and for the optional [AI review](#ai-review-of-a-tab).
 
 ## Start
@@ -42,6 +43,15 @@ models; after that, everything except YouTube links works offline.
 - Recordings from [GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0) show their original tab.
 
 Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions.
+
+## On your iPhone
+
+An app for iPhone shows the chords and plays the songs, also without the Mac once a song was opened.
+[How to install and connect it](ios/README.md). In short: turn it on in Settings, under iPhone, and scan the code.
+
+- It is off until you turn it on, and off again when Rosace restarts.
+- A connected iPhone can read songs, chords and sound, and change nothing. You can remove it in Settings.
+- What is sent is **not encrypted**. Use it on a network you trust, such as at home.
 
 ## Give it to a friend
 

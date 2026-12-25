@@ -65,7 +65,9 @@
 - [x] Chords appear by themselves; tab, sound and models on demand
 - [x] New name, new interface in light and dark, tab editor with a neck
 - [x] Code sorted by role; a package with a launcher
-- [ ] iPhone app
+- [x] iPhone app: chords, player, loop, speed, capo, instruments; songs work without the Mac
+- [x] Read-only iPhone access on the home network, off by default, with a QR code
+- [ ] Try the iPhone app on a real iPhone: touch, camera, lock screen, calls, headphones
 - [ ] Somebody who has never seen it uses it, while we watch
 
 ## Waiting for a real recording

@@ -11,7 +11,7 @@ where a good default will do.
 Full specification: [PROJECT_SPEC.md](PROJECT_SPEC.md). Read the relevant section
 when needed; do not load all of it every session. Progress: [ROADMAP.md](ROADMAP.md).
 
-**Current state:** 1.0. The iPhone app is in `ios/` (see ROADMAP.md).
+**Current state:** 1.0. The iPhone app is in `ios/` (see ROADMAP.md). It was never run on a phone yet.
 
 ## Commands
 
@@ -21,6 +21,7 @@ when needed; do not load all of it every session. Progress: [ROADMAP.md](ROADMAP
 cd backend && uv run pytest               # add -m "not model" to skip real inference
 cd backend && uv run ruff check . && uv run ruff format .
 cd frontend && npm test && npm run typecheck
+cd ios/RosaceKit && swift test             # with DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 ./scripts/package.sh                      # build/Rosace.zip, to give to somebody else
 ```
 
@@ -34,6 +35,11 @@ the real library is never touched.
 - Free, offline after the first model download, no accounts, no paid APIs.
 - Network use: model downloads, a YouTube link that the user submits, and the AI review below.
 - Never upload recordings. The server binds to 127.0.0.1 and refuses other origins.
+- **The one exception on the local network, iPhone access** (`backend/src/rosace/phone.py`): a second listener on
+  port 8322, only on the Mac's private Wi-Fi or cable address, off by default and after every restart. It is its own
+  app with an allowlist (`READABLE`): GET songs, one song, beats, chords, peaks, audio, stems, stem audio, and one
+  POST that exchanges a one-time code for a token. All else is 404. Every GET needs a token, of which SQLite only has a
+  hash. Plain HTTP: the interface says so. Never add a route that changes something, and never log codes or tokens.
 - **The one exception, the optional AI review** (`backend/src/rosace/review/`), sends the draft notes
   with their bars, chords, tuning and capo, spectrogram pictures and video frames to OpenAI. **Never
   audio**, titles, artists or files. Off by default: only after an official "Continue with ChatGPT"
@@ -71,6 +77,10 @@ the real library is never touched.
 - Stems must play through the same stretch node as extra channels, never separate players.
   The player's "other" is the recording minus the five named stems, so a full mix is exact.
 
+- **The iPhone app** (`ios/`) shows and plays, and never analyses. No packages from others. Everything but views is
+  in `RosaceKit`. Chord names, shapes, bars and rests are written in TypeScript and again in Swift: after a change run
+  `npx vitest run -u`, then `swift test` (decision 46).
+
 ## Adding a model
 
 1. Verify repository, weights, licences and dependencies. Record them in `docs/model_registry.md`.
@@ -102,6 +112,8 @@ the real library is never touched.
 
 ## Known traps
 
+- `AVAudioPlayerNode`s started at one *host* time are not sample-aligned; name one *sample* time (`Player.swift`). After
+  a pause the engine first reports an old sample time. `ROSACE_SOUND=1 swift test` checks both.
 - `signalsmith-stretch`: needs one (unused) input or the idle worklet dies; never pass
   `outputTime`; its own `inputTime` includes latency, so we compute position ourselves.
 - librosa stays below 1.0 while the project targets Python 3.11.
