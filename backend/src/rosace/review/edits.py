@@ -17,17 +17,10 @@ from typing import Literal
 import numpy as np
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from ..analysis.tab import (
-    HIGHEST_FRET,
-    LONGEST_REACH,
-    TICKS,
-    Arrangement,
-    Group,
-    Heard,
-    Neck,
-    beat_edges,
-)
 from ..schemas import ChordEvent, Measure, RemovedNote
+from ..tab.fingering import LONGEST_REACH
+from ..tab.parts import HIGHEST_FRET, TICKS, Arrangement, Group, Heard, Neck
+from ..tab.rhythm import beat_edges
 from .errors import ReviewError
 from .picture import Spectrum, pitch_name
 

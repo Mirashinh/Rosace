@@ -1,8 +1,8 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
-import { summary } from '../../lib/review';
-import { Button, IconButton, Meter } from '../../lib/ui';
-import { useApp } from '../../services/store';
+import { summary } from '@/music/review';
+import { Button, IconButton, Meter } from '@/ui/controls';
+import { useApp } from '@/store';
 import { ManageUsage } from './Account';
 import { ReviewDialog } from './ReviewDialog';
 

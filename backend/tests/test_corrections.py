@@ -6,9 +6,10 @@ from pydantic import ValidationError
 from test_review import lab, struck  # noqa: F401  (lab is a fixture)
 from test_tab import BEAT, BEATS, MEASURES, columns, heard, second
 
-from rosace.analysis.corrections import correct
-from rosace.analysis.tab import TICKS, arrange, write_tab
 from rosace.schemas import Correction
+from rosace.tab import arrange, write_tab
+from rosace.tab.corrections import correct
+from rosace.tab.parts import TICKS
 
 # The 1 of bar 1 is a C on string 5, beat 2 an E on string 4, bar 2 starts with a G on string 3.
 RAW = heard((0.0, 5, 3, 0.4), (0.5, 4, 2, 0.4), (2.0, 3, 0, 0.4))

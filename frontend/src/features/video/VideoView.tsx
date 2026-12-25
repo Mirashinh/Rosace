@@ -1,11 +1,11 @@
 import { Maximize2, Minimize2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useFrame } from '../../audio/usePosition';
-import { IconButton } from '../../lib/ui';
-import { follow } from '../../lib/video';
-import { api } from '../../services/api';
-import { useApp } from '../../services/store';
-import type { Song } from '../../types/music';
+import { useFrame } from '@/audio/usePosition';
+import { IconButton } from '@/ui/controls';
+import { follow } from '@/music/video';
+import { api } from '@/api/client';
+import { useApp } from '@/store';
+import type { Song } from '@/api/types';
 
 /** The picture of the recording, silent, driven by the audio engine's clock. */
 export function VideoView({ song }: { song: Song }) {

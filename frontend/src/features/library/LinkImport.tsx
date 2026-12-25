@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
-import { IconButton } from '../../lib/ui';
-import { useApp } from '../../services/store';
+import { IconButton } from '@/ui/controls';
+import { useApp } from '@/store';
 
 /** Paste a YouTube link, press Enter. */
 export function LinkImport({ className = '' }: { className?: string }) {

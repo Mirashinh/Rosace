@@ -20,7 +20,7 @@ import soundfile as sf
 
 from ..models.registry import create_adapter, get_spec
 from ..models.weights import WeightsError, ensure_weights
-from .store import save_raw
+from .raw import save_raw
 
 
 def main() -> int:

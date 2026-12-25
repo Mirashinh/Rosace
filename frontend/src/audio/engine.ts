@@ -62,6 +62,8 @@ export interface AudioEngine {
   /** Notes that sound with the recording, in time order. Empty means none. */
   setNotes(notes: Note[]): void;
   setNoteGain(gain: number): void;
+  /** Sound one note right now, to hear what was just written. */
+  pluck(pitch: number): void;
   /** Position in the recording that is audible right now, in seconds. */
   position(): number;
   subscribe(listener: (state: EngineState) => void): () => void;

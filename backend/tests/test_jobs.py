@@ -18,7 +18,7 @@ from rosace.models.weights import WeightsError, ensure_weights
 FAKE_OK = """
 import json, sys, numpy as np
 from pathlib import Path
-from rosace.analysis.store import save_raw
+from rosace.analysis.raw import save_raw
 from rosace.models.base import RawBeats, RawChords, RawNotes, RawStems, RawStrums, RawTab
 request = json.loads(sys.stdin.readline())
 with open(Path(request["weights_dir"]) / "calls.txt", "a") as log:
@@ -93,9 +93,9 @@ def test_results_are_cached_and_survive_a_restart(client, settings, add_song, us
     exact = client.get(f"/api/songs/{song['id']}/beats", params={"steady": False}).json()
     assert beats["steady"] and not exact["steady"]
     assert [b["time"] for b in exact["beats"]] == [0, 0.5, 1, 1.5, 2, 2.5]
-    for level in ("standard", "simple", "beginner"):  # changing level never runs a model
+    for level in ("simple", "beginner"):  # changing level never runs a model
         view = client.get(f"/api/songs/{song['id']}/chords", params={"level": level}).json()
-        assert view["level"] == level and view["raw_count"] == 2
+        assert view["level"] == level and view["chords"]
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as restarted:
         assert restarted.get(f"/api/songs/{song['id']}/beats").json() == beats
     assert len(calls(settings)) == 2

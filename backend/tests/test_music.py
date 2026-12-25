@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from rosace.analysis.chords import build_chords, count_raw
-from rosace.analysis.measures import build_beats, build_measures, build_tempo, estimate_meter
 from rosace.models.base import RawChords
+from rosace.music.chords import build_chords
+from rosace.music.measures import build_beats, build_measures, build_tempo, estimate_meter
 
 LABELS = ["C:maj", "A:min", "G:7", "N"]
 
@@ -68,25 +68,22 @@ def raw_from(classes, frame=0.1):
 def test_levels_are_views_and_leave_the_prediction_untouched():
     raw = raw_from(np.repeat([0, 1, 0, 2, 3], [20, 1, 20, 3, 20]))
     before = raw.scores.copy()
-    assert [c.label for c in build_chords(raw, "standard")] == ["C:maj", "N"]
-    build_chords(raw, "simple"), build_chords(raw, "beginner")
+    assert [c.label for c in build_chords(raw, "simple")] == ["C:maj", "N"]
+    build_chords(raw, "beginner")
     assert np.array_equal(raw.scores, before)
-    assert count_raw(raw) == 5
 
 
-@pytest.mark.parametrize("level", ["standard", "simple", "beginner"])
+@pytest.mark.parametrize("level", ["simple", "beginner"])
 def test_chords_always_cover_the_song_without_gaps(level):
     classes = np.random.default_rng(0).integers(0, 4, 300)
     chords = build_chords(raw_from(classes), level, beats_every(0.6, 40, start=3.0))
     assert chords[0].start == 0 and chords[-1].end == pytest.approx(30)
     assert all(a.end == b.start for a, b in zip(chords, chords[1:], strict=False))
     assert all(a.label != b.label for a, b in zip(chords, chords[1:], strict=False))
-    if level == "standard":
-        assert min(c.end - c.start for c in chords) >= 0.5 - 1e-9
 
 
 def test_no_chord_has_no_root():
-    chord = build_chords(raw_from(np.array([3])), "standard")[0]
+    chord = build_chords(raw_from(np.array([3] * 9)), "simple")[0]
     assert (chord.label, chord.root, chord.quality) == ("N", None, None)
     assert 0 < chord.confidence <= 1
 
@@ -150,9 +147,3 @@ def test_play_along_prefers_a_change_on_the_one_when_in_doubt():
 
 def test_play_along_keeps_a_clear_change_on_beat_two():
     assert change_on_beat_two(doubt=6.0) == pytest.approx(4.5)
-
-
-def test_standard_ignores_the_bars():
-    raw = raw_from(np.repeat([0, 1], [45, 35]))
-    beats = beats_every(0.5, 16)
-    assert build_chords(raw, "standard", beats, beats[::4]) == build_chords(raw, "standard")

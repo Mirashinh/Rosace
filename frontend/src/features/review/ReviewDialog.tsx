@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Dialog } from '../../lib/Dialog';
-import { passageAt, preferredModel, unfinished } from '../../lib/review';
-import { Button, Segments } from '../../lib/ui';
-import { api } from '../../services/api';
-import { engine, useApp } from '../../services/store';
-import type { ReviewModel } from '../../types/music';
+import { Dialog } from '@/ui/Dialog';
+import { passageAt, preferredModel, unfinished } from '@/music/review';
+import { Button, Segments } from '@/ui/controls';
+import { api } from '@/api/client';
+import { engine, useApp } from '@/store';
+import type { ReviewModel } from '@/api/types';
 import { Account } from './Account';
 
 type Scope = 'short' | 'all';

@@ -19,7 +19,7 @@ from fake_openai import OTHER_KEY, FakeOpenAI, said
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from rosace.analysis.store import save_raw
+from rosace.analysis.raw import save_raw
 from rosace.config import Settings
 from rosace.main import create_app
 from rosace.models.base import RawBeats, RawChords, RawNotes, RawStems, RawTab

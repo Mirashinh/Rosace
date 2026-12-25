@@ -1,7 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import bravura from '@coderline/alphatab/font/Bravura.woff2?url';
-import { columnTicks } from '../../lib/corrections';
-import type { WrittenTab } from '../../types/music';
+import { columnTicks } from '@/music/corrections';
+import type { WrittenTab } from '@/api/types';
 
 /** The only file that knows alphaTab, besides the view that hosts it. Loaded when a tab is shown. */
 type Score = alphaTab.model.Score;

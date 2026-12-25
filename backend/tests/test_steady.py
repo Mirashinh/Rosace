@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from rosace.analysis.measures import build_beats, build_measures
-from rosace.analysis.steady import steady_beats
+from rosace.music.measures import build_beats, build_measures
+from rosace.music.steady import steady_beats
 
 
 def song(*bars, gap=0.5):

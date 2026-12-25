@@ -1,7 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
-import { Button } from '../../lib/ui';
-import { useApp } from '../../services/store';
+import { Button } from '@/ui/controls';
+import { useApp } from '@/store';
 
 export const USAGE_PAGE = 'https://chatgpt.com/settings/usage';
 

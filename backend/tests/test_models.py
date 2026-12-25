@@ -10,12 +10,12 @@ import pytest
 import signals
 import soundfile as sf
 
-from rosace.analysis.strums import find_strokes, read_strums
-from rosace.analysis.tab import combine
 from rosace.config import PROJECT_ROOT
 from rosace.models.registry import DEFAULT_MODEL, MODELS, create_adapter
 from rosace.models.weights import is_installed
+from rosace.music.strums import find_strokes, read_strums
 from rosace.schemas import Measure
+from rosace.tab.hearing import combine
 
 pytestmark = pytest.mark.model
 

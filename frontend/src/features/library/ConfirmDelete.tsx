@@ -1,7 +1,7 @@
-import { Dialog } from '../../lib/Dialog';
-import { Button } from '../../lib/ui';
-import { useApp } from '../../services/store';
-import type { Song } from '../../types/music';
+import { Dialog } from '@/ui/Dialog';
+import { Button } from '@/ui/controls';
+import { useApp } from '@/store';
+import type { Song } from '@/api/types';
 
 export function ConfirmDelete({ song, onClose }: { song: Song; onClose: () => void }) {
   const remove = useApp((s) => s.deleteSong);

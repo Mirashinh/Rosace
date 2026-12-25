@@ -1,12 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { useActiveIndex } from '../../audio/usePosition';
-import type { LoopRange } from '../../audio/engine';
-import { engine, useApp } from '../../services/store';
-import type { BeatEvent, ChordEvent, Measure } from '../../types/music';
+import { useActiveIndex } from '@/audio/usePosition';
+import type { LoopRange } from '@/audio/engine';
+import { engine, useApp } from '@/store';
+import type { BeatEvent, ChordEvent, Measure } from '@/api/types';
 import { ChordName } from './ChordName';
-import { layOutBars, type Bar } from './bars';
-import { findRests } from '../../lib/rests';
-import { strokesInBars, type PlacedStroke } from '../../lib/strokes';
+import { layOutBars, type Bar } from '@/music/bars';
+import { findRests } from '@/music/rests';
+import { strokesInBars, type PlacedStroke } from '@/music/strokes';
 
 interface GridProps {
   measures: Measure[];

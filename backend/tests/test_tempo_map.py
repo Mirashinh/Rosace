@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from rosace.analysis.tempo_map import even_pulse
+from rosace.music.tempo_map import even_pulse
 
 
 def on_grid(times):

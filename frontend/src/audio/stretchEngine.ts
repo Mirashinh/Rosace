@@ -270,6 +270,12 @@ export class StretchEngine implements AudioEngine {
     this.overlays?.notes.setGain(gain);
   }
 
+  pluck(pitch: number): void {
+    // An edit is a click or a key, so the browser allows sound from here.
+    void this.context?.resume();
+    this.overlays?.notes.playNow({ time: 0, duration: 0.9, pitch });
+  }
+
   private planOverlays(): void {
     this.overlays?.clicks.plan(this.clock);
     this.overlays?.notes.plan(this.clock);

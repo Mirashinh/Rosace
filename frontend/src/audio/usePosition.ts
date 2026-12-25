@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { indexAt } from '../lib/time';
-import { engine } from '../services/store';
+import { indexAt } from '@/music/time';
+import { engine } from '@/store';
 
 type FrameListener = (position: number) => void;
 const listeners = new Set<FrameListener>();

@@ -1,4 +1,4 @@
-import type { Voicing } from '../../lib/chords';
+import type { Voicing } from '@/music/chords';
 
 const FRETS = 5;
 

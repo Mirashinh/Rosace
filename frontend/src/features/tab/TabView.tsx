@@ -1,21 +1,21 @@
 import type { AlphaTabApi, Settings } from '@coderline/alphatab';
 import { Download, Ear, Minus, Pencil, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { useActiveIndex, useFrame } from '../../audio/usePosition';
-import { toAlphaTex } from '../../lib/alphatex';
-import { noteAt, slotsOf, timeAt, type Spot } from '../../lib/corrections';
-import { strokesOnTab } from '../../lib/strokes';
-import { indexAt } from '../../lib/time';
-import { describeSetup } from '../../lib/tunings';
-import { Button, IconButton, Segments } from '../../lib/ui';
-import { engine, isBusy, useApp } from '../../services/store';
+import { useActiveIndex, useFrame } from '@/audio/usePosition';
+import { toAlphaTex } from '@/music/alphatex';
+import { noteAt, slotsOf, timeAt, type Spot } from '@/music/corrections';
+import { strokesOnTab } from '@/music/strokes';
+import { indexAt } from '@/music/time';
+import { describeSetup } from '@/music/tunings';
+import { Button, IconButton, Segments } from '@/ui/controls';
+import { engine, isBusy, useApp } from '@/store';
 import type {
   ChordEvent,
   OriginalTab,
   TabAnalysis,
   TabReading,
   WrittenTab,
-} from '../../types/music';
+} from '@/api/types';
 import type { BarBox, Place, Strings } from './score';
 import { TabEditor } from './TabEditor';
 import { CLEANER } from './TabPrompt';

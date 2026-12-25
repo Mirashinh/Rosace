@@ -3,10 +3,12 @@
 import numpy as np
 import pytest
 
-from rosace.analysis.tab import TICKS, Neck, build_tab, combine
 from rosace.models.base import RawNotes, RawTab
 from rosace.models.guitab.vendor.notes import FPS, OPEN_PITCH, STRINGS
 from rosace.schemas import Measure
+from rosace.tab import build_tab
+from rosace.tab.hearing import combine
+from rosace.tab.parts import TICKS, Neck
 
 BEAT = 0.5
 BEATS = np.arange(17) * BEAT

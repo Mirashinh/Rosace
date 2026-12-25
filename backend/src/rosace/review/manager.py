@@ -126,7 +126,7 @@ class ReviewManager:
         if not (made := self._store.draft(song, steady)):
             return None
         arrangement, measures, beats = made
-        chords = self._store.chords(song_id, "standard")
+        chords = self._store.chords(song_id, "simple")
         return _Draft(
             song=song,
             steady=steady,

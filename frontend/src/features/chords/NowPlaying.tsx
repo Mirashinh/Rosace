@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { useActiveIndex } from '../../audio/usePosition';
-import { shapeFor } from '../../lib/tunings';
-import { useApp } from '../../services/store';
-import type { ChordEvent } from '../../types/music';
+import { useActiveIndex } from '@/audio/usePosition';
+import { shapeFor } from '@/music/tunings';
+import { useApp } from '@/store';
+import type { ChordEvent } from '@/api/types';
 import { ChordDiagram } from './ChordDiagram';
 import { ChordName } from './ChordName';
 

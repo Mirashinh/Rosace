@@ -1,4 +1,4 @@
-import { indexAt } from '../lib/time';
+import { indexAt } from '@/music/time';
 import type { LoopRange } from './engine';
 
 /**

@@ -51,6 +51,19 @@ class Overlay<T extends { time: number }> {
     this.withdraw(this.context.currentTime);
   }
 
+  /** Sound one item right now, apart from everything planned. */
+  playNow(item: T): void {
+    const { buffer, length } = this.soundOf(item);
+    const source = this.context.createBufferSource();
+    const level = this.context.createGain();
+    source.buffer = buffer;
+    source.connect(level).connect(this.output);
+    source.start();
+    const end = this.context.currentTime + (length ?? buffer.duration);
+    level.gain.setTargetAtTime(0, end, RELEASE);
+    source.stop(end + RELEASE * 5);
+  }
+
   /** Forget everything planned from this moment on, and end what is still sounding then. */
   withdraw(from: number): void {
     this.planned = this.planned.filter((sound) => {

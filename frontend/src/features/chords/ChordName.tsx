@@ -1,5 +1,5 @@
-import { chordName } from '../../lib/chords';
-import type { ChordEvent } from '../../types/music';
+import { chordName } from '@/music/chords';
+import type { ChordEvent } from '@/api/types';
 
 /** Root large, quality smaller: the way chord charts are read at a glance. */
 export function ChordName({ chord }: { chord: ChordEvent }) {

@@ -1,6 +1,6 @@
 import { Guitar, LoaderCircle } from 'lucide-react';
-import { Button, Meter } from '../../lib/ui';
-import { isBusy, useApp } from '../../services/store';
+import { Button, Meter } from '@/ui/controls';
+import { isBusy, useApp } from '@/store';
 
 /** The separator that gives the best tabs. */
 export const CLEANER = 'bs-roformer-sw';

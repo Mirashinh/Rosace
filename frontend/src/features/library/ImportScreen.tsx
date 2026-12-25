@@ -1,4 +1,4 @@
-import { useApp } from '../../services/store';
+import { useApp } from '@/store';
 import { ImportButton } from './ImportButton';
 import { LinkImport } from './LinkImport';
 

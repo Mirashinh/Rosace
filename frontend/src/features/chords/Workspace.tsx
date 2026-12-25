@@ -1,10 +1,10 @@
 import { AudioLines, LoaderCircle } from 'lucide-react';
 import { lazy, Suspense, useMemo } from 'react';
-import { Button, Meter, Segments } from '../../lib/ui';
-import { isBusy, useApp, type View } from '../../services/store';
-import type { BeatEvent, ChordEvent, Measure, ChordLevel } from '../../types/music';
-import { TabPrompt } from '../tab/TabPrompt';
-import { VideoView } from '../video/VideoView';
+import { Button, Meter, Segments } from '@/ui/controls';
+import { isBusy, useApp, type View } from '@/store';
+import type { BeatEvent, ChordEvent, Measure, ChordLevel } from '@/api/types';
+import { TabPrompt } from '@/features/tab/TabPrompt';
+import { VideoView } from '@/features/video/VideoView';
 import { ChordGrid } from './ChordGrid';
 import { NowPlaying } from './NowPlaying';
 
@@ -21,7 +21,7 @@ const VIEWS: { id: View; label: string; hint: string }[] = [
 ];
 
 // alphaTab is large, so it is only fetched when a tab is shown.
-const TabView = lazy(() => import('../tab/TabView'));
+const TabView = lazy(() => import('@/features/tab/TabView'));
 
 const SOURCES: { id: 'original' | 'generated'; label: string; hint: string }[] = [
   { id: 'original', label: 'Original', hint: 'What was really played, from the data set of this recording' },

@@ -24,7 +24,7 @@ JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 TabReading = Literal["combined", "guitab", "reviewed"]
 # What a review did to a note. "moved": the same pitch elsewhere on the neck.
 ReviewMark = Literal["moved", "changed", "added"]
-ChordLevel = Literal["standard", "simple", "beginner"]
+ChordLevel = Literal["simple", "beginner"]
 
 
 class Song(BaseModel):
@@ -135,7 +135,6 @@ class ChordEvent(BaseModel):
 class ChordAnalysis(BaseModel):
     chords: list[ChordEvent]
     level: ChordLevel
-    raw_count: int  # chords in the untouched prediction
     run: ModelRun
 
 

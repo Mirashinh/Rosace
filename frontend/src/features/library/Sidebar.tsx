@@ -1,9 +1,9 @@
 import { Settings, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { formatTime } from '../../lib/time';
-import { IconButton, Meter, SectionTitle } from '../../lib/ui';
-import { isBusy, useApp } from '../../services/store';
-import type { AnalysisKind, Song } from '../../types/music';
+import { formatTime } from '@/music/time';
+import { IconButton, Meter, SectionTitle } from '@/ui/controls';
+import { isBusy, useApp } from '@/store';
+import type { AnalysisKind, Song } from '@/api/types';
 import { ConfirmDelete } from './ConfirmDelete';
 import { ImportButton } from './ImportButton';
 import { LinkImport } from './LinkImport';

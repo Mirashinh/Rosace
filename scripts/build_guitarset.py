@@ -14,9 +14,9 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from rosace.analysis.fingerprint import fingerprint
-from rosace.analysis.originals import CLIPS
 from rosace.models.guitab.vendor.notes import OPEN_PITCH
+from rosace.tab.fingerprint import fingerprint
+from rosace.tab.originals import CLIPS
 
 # Known mistakes, https://github.com/marl/GuitarSet/issues/5: these notes are written too late.
 LATE = {"04_BN3-154-E_comp": 0.409, "04_Jazz1-200-B_comp": 0.309}

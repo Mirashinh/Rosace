@@ -11,11 +11,11 @@ import {
   setFret,
   type Edited,
   type Spot,
-} from '../../lib/corrections';
-import { pitchName } from '../../lib/alphatex';
-import { Button, IconButton } from '../../lib/ui';
-import { useApp } from '../../services/store';
-import type { TabAnalysis } from '../../types/music';
+} from '@/music/corrections';
+import { pitchName } from '@/music/alphatex';
+import { Button, IconButton } from '@/ui/controls';
+import { useApp } from '@/store';
+import type { TabAnalysis } from '@/api/types';
 
 const SAME_NUMBER = 900; // ms between the digits of one fret
 
