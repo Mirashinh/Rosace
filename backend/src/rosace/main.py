@@ -19,6 +19,7 @@ from .audio import AudioError
 from .config import PROJECT_ROOT, Settings
 from .db import Database
 from .library import Library
+from .phone import PORT, PhoneAccess, PhoneError
 from .review.chatgpt import ChatGPT
 from .review.errors import ReviewError
 from .review.manager import ReviewManager
@@ -31,6 +32,7 @@ def create_app(
     settings: Settings | None = None,
     chatgpt: ChatGPT | None = None,
     reviewer: Reviewer | None = None,
+    phone_port: int = PORT,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     settings.ensure_dirs()
@@ -43,17 +45,20 @@ def create_app(
     reviews = ReviewManager(library, store, reviewer, settings.offline)
     reviews.on_change = jobs.announce
     chatgpt.on_change = jobs.announce
+    services = Services(settings, library, store, jobs, chatgpt, reviewer, reviews)
+    phone = PhoneAccess(services, db, phone_port)  # closed until the owner opens it
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         jobs.start()
         yield
+        await phone.close()
         await reviews.cancel()
         await chatgpt.cancel_sign_in()
         await jobs.stop()
 
     app = FastAPI(title="Rosace", version=__version__, lifespan=lifespan)
-    app.state.services = Services(settings, library, store, jobs, chatgpt, reviewer, reviews)
+    app.state.services, app.state.phone = services, phone
 
     @app.middleware("http")
     async def only_this_computer(request: Request, call_next):
@@ -76,7 +81,8 @@ def create_app(
         return JSONResponse({"detail": str(error)}, 422)
 
     @app.exception_handler(ReviewError)
-    async def review_stopped(_: Request, error: ReviewError):
+    @app.exception_handler(PhoneError)
+    async def not_now(_: Request, error: Exception):
         return JSONResponse({"detail": str(error)}, 409)
 
     app.include_router(router)
@@ -90,9 +96,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="rosace")
     parser.add_argument("--port", type=int, default=8321)
     args = parser.parse_args()
-    # Localhost only. Open pages hold an event stream, so do not wait for them to close.
+    # Localhost only. iPhones have a door of their own, see phone.py.
+    # Open pages hold an event stream, so do not wait for them to close.
     uvicorn.run(
-        create_app(),
+        create_app(phone_port=args.port + 1),
         host="127.0.0.1",
         port=args.port,
         log_level="warning",

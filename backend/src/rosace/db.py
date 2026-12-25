@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # An AI review of one draft of a tab, and what it changed in each passage.
 REVIEWS = (
@@ -53,6 +53,17 @@ CREATE TABLE originals (
     later REAL,
     likeness REAL,
     checked_at REAL NOT NULL
+);
+"""
+
+# iPhones that may read the library. Of the token only a hash is kept.
+PHONES = """
+CREATE TABLE phones (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    paired_at REAL NOT NULL,
+    last_seen_at REAL
 );
 """
 
@@ -109,6 +120,7 @@ CREATE TABLE jobs (
     + "".join(REVIEWS)
     + CORRECTIONS
     + ORIGINALS
+    + PHONES
 )
 
 # How to bring an older library up to date: version found -> statements.
@@ -124,6 +136,7 @@ MIGRATIONS = {
     3: REVIEWS,
     4: [CORRECTIONS],
     5: [ORIGINALS],
+    6: [PHONES],
 }
 
 

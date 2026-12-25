@@ -758,7 +758,7 @@ def test_older_libraries_open_unchanged(tmp_path):
     with sqlite3.connect(path) as raw:
         raw.executescript(db.SCHEMA)
         raw.executescript(
-            "DROP TABLE originals; DROP TABLE corrections;"
+            "DROP TABLE phones; DROP TABLE originals; DROP TABLE corrections;"
             "DROP TABLE review_passages; DROP TABLE reviews;"
         )
         raw.execute("PRAGMA user_version = 3")

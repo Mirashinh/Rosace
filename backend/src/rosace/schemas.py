@@ -367,3 +367,51 @@ class Health(BaseModel):
     version: str
     ffmpeg: bool
     models: list[ModelInfo]
+
+
+class PhoneSong(BaseModel):
+    """What a paired iPhone gets to know about a song. No file names and no web addresses."""
+
+    id: str
+    title: str
+    artist: str | None
+    duration: float
+    created_at: float
+    last_opened_at: float | None
+    analyzed: list[AnalysisKind]
+    tuning: TuningChoice
+    capo: int
+
+
+class PairRequest(BaseModel):
+    code: str = Field(max_length=20)
+    name: str = Field(default="iPhone", max_length=60)
+
+
+class PairResult(BaseModel):
+    token: str  # shown once, to the phone that asked
+    mac: str  # what this Mac is called
+
+
+class Phone(BaseModel):
+    id: str
+    name: str
+    paired_at: float
+    last_seen_at: float | None
+
+
+class PhoneSwitch(BaseModel):
+    on: bool
+
+
+class PhoneStatus(BaseModel):
+    """For Settings on the Mac. Never sent to a phone."""
+
+    on: bool
+    address: str | None  # of this Mac in the home network, while it is on
+    port: int
+    code: str | None  # None once it was used, expired, or was guessed at too often
+    code_seconds: float | None
+    link: str | None  # address and code, for the QR code
+    phones: list[Phone]
+    message: str | None  # why it was turned off
