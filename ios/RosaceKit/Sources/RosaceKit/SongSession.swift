@@ -32,7 +32,8 @@ public final class SongSession {
   public private(set) var measures: [Measure] = []
   public private(set) var chords: [ChordEvent] = []
   public private(set) var bars: [Bar] = []
-  public private(set) var peaks: [Int8] = []
+  /// How loud the song is from its start to its end, in 600 steps from 0 to 1.
+  public private(set) var outline: [Double] = []
   public private(set) var beatsPerMeasure: Int?
   public private(set) var bpm: Double?
   public private(set) var stems: StemAnalysis?
@@ -158,7 +159,7 @@ public final class SongSession {
   /// Leaves the song: the sound stops, and downloads that nobody waits for any more too.
   public func close() {
     mixing?.cancel()
-    player.pause()
+    player.close()
     onChange = nil
   }
 
@@ -166,7 +167,8 @@ public final class SongSession {
     self.content = content
     song = content.song
     if settings.object(forKey: "capo.\(song.id)") == nil { capo = song.capo }
-    (measures, stems, peaks) = (content.beats.measures, content.stems, content.peaks)
+    (measures, stems) = (content.beats.measures, content.stems)
+    outline = waveform(content.peaks, lines: 600)
     (beatsPerMeasure, bpm) = (content.beats.beatsPerMeasure, content.beats.tempo.bpm)
     arrange()
     stage = .ready
@@ -237,6 +239,7 @@ public final class SongSession {
 
   /// Builds the sound again after the system took it away.
   public func recover() { attempt { try player.recover() } }
+  public func rebuild() { attempt { try player.rebuild() } }
 
   // MARK: Loop
 

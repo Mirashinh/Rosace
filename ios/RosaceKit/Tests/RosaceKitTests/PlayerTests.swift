@@ -181,6 +181,58 @@ struct LiveSoundTests {
     #expect(heard.loudest(together) > 0.3)
   }
 
+  /// A whole session while it plays: loop, speed, other instruments, and a new audio output.
+  @Test func aSessionPlaysThroughEveryChange() async throws {
+    let store = SongStore(root: Signals.folder())
+    try Sample.save(in: store, sound: Signals.noise(Int(4 * rate)))
+    let library = Library(store: store, vault: MemoryVault(), settings: freshSettings())
+    let player = Player()
+    let session = SongSession(
+      song: library.songs[0], library: library, player: player, settings: freshSettings())
+    await session.open()
+    player.listen { _, _ in }  // silences the loudspeaker
+
+    func watch(_ seconds: Double) async throws -> [Double] {
+      var places: [Double] = []
+      let end = Date.now.addingTimeInterval(seconds)
+      while Date.now < end {
+        session.follow()
+        places.append(session.position)
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      return places
+    }
+
+    session.loopBars(0, 0)
+    session.setRate(1.5)
+    session.seek(1.4)
+    session.play()
+    var places = try await watch(1.2)
+    #expect(session.isPlaying && places.allSatisfy { $0 >= 0 && $0 < 2 })
+    #expect(zip(places, places.dropFirst()).filter { $0 > $1 }.count == 1)  // it went back once
+    #expect(session.barIndex == 0 && session.now?.name.full == "G")
+
+    let before = session.position
+    session.recover()
+    places = try await watch(0.2)
+    #expect(session.isPlaying && abs(places[0] - before) < 0.05)
+    session.toggleLoop()
+    session.setRate(1)
+    session.seek(3.6)
+    places = try await watch(0.9)
+    #expect(!session.isPlaying && session.position == 4 && session.barIndex == 1)
+
+    session.play()
+    #expect(session.isPlaying && session.position < 0.05)
+    // Again from the start, and at the pace of a clock.
+    let started = Date.now
+    places = try await watch(0.6)
+    let ahead = session.position - Date.now.timeIntervalSince(started)
+    #expect(session.isPlaying && ahead < 0 && ahead > -0.25, "\(ahead)")
+    session.close()
+    #expect(!session.isPlaying)
+  }
+
   /// Clicks at known places: what does the player say at the moment each one is heard?
   @Test func thePositionIsWhatIsHeard() async throws {
     let clicks = stride(from: 0.5, to: 19.6, by: 0.5).map { $0 }
@@ -190,6 +242,10 @@ struct LiveSoundTests {
     let heard = Heard()
     player.listen(afterStretch: true) { heard.add($0, $1) }
     var seen: [(at: UInt64, position: Double, speed: Double)] = []
+    try player.play()
+    try await Task.sleep(for: .seconds(0.3))
+    player.pause()
+    try await Task.sleep(for: .seconds(0.4))
     try player.play()
     for speed in [1.0, 0.5, 1.5, 0.25, 1.0] {
       player.setRate(speed)

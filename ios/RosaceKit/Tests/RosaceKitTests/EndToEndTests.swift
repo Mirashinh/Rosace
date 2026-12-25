@@ -33,6 +33,7 @@ struct EndToEndTests {
     #expect(abs(session.duration - song.duration) < 0.001)
     #expect(library.saved == [song.id] && library.downloads.isEmpty)
     print("Chords of \(song.title):", session.chords.map(\.name.full).joined(separator: " "))
+    #expect(session.outline.count == 600 && session.outline.filter { $0 > 0.2 }.count > 200)
     print("Bars:", session.bars.count, "Now:", session.now?.name.full ?? "-")
 
     // All six instruments, which together are the recording.

@@ -28,9 +28,10 @@ public final class Player {
   /// Playing began, stopped, or went back to the start of the loop.
   public var onChange: (() -> Void)?
 
-  private let engine = AVAudioEngine()
-  private let mixer = AVAudioMixerNode()
-  private let stretch = AVAudioUnitTimePitch()
+  private var engine = AVAudioEngine()
+  private var mixer = AVAudioMixerNode()
+  private var stretch = AVAudioUnitTimePitch()
+  private var sources: [Source] = []
   private var voices: [String: Voice] = [:]
   private var first: Voice?
   private var length = 0
@@ -74,6 +75,7 @@ public final class Player {
     engine.stop()
     voices.values.forEach { engine.detach($0.node) }
 
+    self.sources = sources
     sampleRate = sound.sampleRate
     let stereo = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)
     for (source, voice) in opened {
@@ -91,7 +93,27 @@ public final class Player {
     if wasPlaying { try play() }
   }
 
+  /// Starts with a new engine. iOS asks for that when its sound service had to restart.
+  public func rebuild() throws {
+    resting = currentFrame
+    halt()
+    (engine, mixer, stretch) = (AVAudioEngine(), AVAudioMixerNode(), AVAudioUnitTimePitch())
+    engine.attach(mixer)
+    engine.attach(stretch)
+    stretch.rate = Float(rate)
+    voices = [:]
+    try load(sources)
+    onChange?()
+  }
+
+  /// Silence, and nothing left running.
+  public func close() {
+    pause()
+    engine.stop()
+  }
+
   public func setGain(_ id: String, _ gain: Float) {
+    if let i = sources.firstIndex(where: { $0.id == id }) { sources[i].gain = gain }
     voices[id]?.node.volume = gain
   }
 
@@ -178,13 +200,16 @@ public final class Player {
       nodes.forEach { $0.play() }
       return
     }
-    let before = first?.node.lastRenderTime?.sampleTime
+    #if os(iOS)
+      try AVAudioSession.sharedInstance().setActive(true)
+    #endif
     if !engine.isRunning {
+      let asked = mach_absolute_time()
       try engine.start()
-      // The engine counts samples from its first piece of sound, some milliseconds from now.
+      // Its samples went on counting during the pause, and until its first new piece of sound it
+      // still names an old one. A start in the past would put the position ahead of the sound.
       let patience = Date.now.addingTimeInterval(0.5)
-      while first?.node.lastRenderTime.map({ $0.sampleTime == before }) ?? true, Date.now < patience
-      {
+      while (first?.node.lastRenderTime?.hostTime ?? 0) < asked, Date.now < patience {
         usleep(1000)
       }
     }

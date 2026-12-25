@@ -75,12 +75,16 @@
       }
       on(.AVAudioEngineConfigurationChange) { _ in
       } _: { me, _ in
-        me.session.recover()
+        Task {
+          // If headphones were unplugged, the message about that must pause the music first.
+          try? await Task.sleep(for: .milliseconds(200))
+          me.session.recover()
+        }
       }
       on(AVAudioSession.mediaServicesWereResetNotification) { _ in
       } _: { me, _ in
         try? AVAudioSession.sharedInstance().setCategory(.playback)
-        me.session.recover()
+        me.session.rebuild()
       }
     }
 
