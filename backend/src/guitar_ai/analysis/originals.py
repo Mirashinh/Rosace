@@ -73,7 +73,14 @@ def write_original(match: Match, duration: float) -> OriginalTab:
 
     part = _part(clips, "note", clip)
     notes = [
-        Heard(OPEN_PITCH[string] + fret, start + later, end + later, None, string)
+        Heard(
+            OPEN_PITCH[string] + fret,
+            start + later,
+            end + later,
+            None,
+            string,
+            struck=start + later,
+        )
         for (start, end), (string, fret) in zip(
             clips["note_times"][part].tolist(), clips["note_places"][part].tolist(), strict=True
         )

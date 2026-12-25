@@ -76,6 +76,17 @@ describe('toAlphaTex', () => {
   const bars = score.tracks[0]!.staves[0]!.bars;
   const beats = bars.map((bar) => bar.voices[0]!.beats);
 
+  it('marks a strummed chord with its direction', () => {
+    const content = [
+      beat(0, 4, [[1, 0], [2, 1], [3, 0]], { strum: 'down' }),
+      beat(0.5, 4, [[1, 0], [2, 1], [3, 0]], { strum: 'up' }),
+      beat(1, 2, [[1, 0]]),
+    ];
+    const strummed = read(toAlphaTex({ ...tab, bars: [{ ...tab.bars[0]!, content }] }, [], about));
+    const { BrushDown, BrushUp, None } = alphaTab.model.BrushType;
+    const signs = strummed.tracks[0]!.staves[0]!.bars[0]!.voices[0]!.beats.map((b) => b.brushType);
+    expect(signs).toEqual([BrushDown, BrushUp, None]);
+  });
   it('writes every column, string and fret', () => {
     expect(beats.map((b) => b.length)).toEqual([6, 2]);
     // alphaTab counts strings from the low E, we count from the high one.

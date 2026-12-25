@@ -161,6 +161,7 @@ def _note(
             note,
             pitch=correction.to_pitch,
             offset=note.offset + later,
+            struck=note.struck if correction.to_time is None else None,
             review=None,
             correction=number,
         )

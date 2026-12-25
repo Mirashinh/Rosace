@@ -49,6 +49,7 @@ function column(beat: TabBeat, chord: string | undefined, stroke: string[]): str
   const effects = [
     ...(beat.dots ? ['d'] : []),
     ...(beat.triplet ? ['tu 3'] : []),
+    ...(beat.strum ? [beat.strum === 'down' ? 'bd' : 'bu'] : []),
     ...stroke,
     ...(chord ? [`ch ${quote(chord)}`] : []),
   ];

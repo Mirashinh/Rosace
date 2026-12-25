@@ -73,6 +73,7 @@
 
 ## Next: Milestone 6, intelligent correction
 - [x] Correct notes by hand: fret, string, time, add, remove, undo; kept through every change of the tab
+- [x] Strummed chords as one chord with an arrow, instead of a row of very short notes
 - [x] Original tabs for recordings of GuitarSet, apart from the generated tab
 - [ ] Alternative fingerings; a personal fingering style
 - [x] Fine-tune Guitab on separated guitars: +1.3%, not worth using (docs/benchmarks.md)

@@ -464,8 +464,27 @@ training and validation bands is probably better than on an unknown song.
 | Pieces of 30 s from the owner's songs taken for a clip | 0 of 35 |
 | Time | 0.1 to 0.2 s, only for recordings under 51 s |
 
-As a tab, 62,267 of the 62,476 labelled notes are written; the rest are ornaments on a string that is
-already in use at that place. Notes stand 20 ms (median) from where they were played, 89 ms at most.
+As a tab, 62,401 of the 62,476 labelled notes are written; the rest are ornaments on a string that is
+already in use at that place. Notes stand 21 ms (median) from where they were played, 82 ms for 99%. The
+0.4% that stand further than 100 ms away are fast ornaments in crowded beats. (After decision 40.)
 
 One clip (`02_Rock1-90-C#_comp`) also got a generated quick tab, as a first look and not as a benchmark:
 173 of 227 notes found, 159 of them on the right string, and 19 notes that were not played.
+
+## Strums as one chord (2026-12-25)
+Bars 2 to 9 of the tab that a fingerstyle video shows ("Remember Me", capo 3), copied by eye, against ours.
+The rules were adjusted on these same bars, so expect somewhat less on other songs.
+
+| | Before | After | Tab in the video |
+|---|---|---|---|
+| Columns | 86 | 66 | 62 |
+| Its notes that we write | 103 | 109 | 113 |
+| Notes that it does not have | 52 | 21 | 0 |
+| Strummed chords complete in one column | 4 | 9 | 11 |
+| Thirty-second notes in the whole song | 87 | 19 | |
+
+On 35 clips of GuitarSet the note F1 went from 0.805 to 0.800: a few notes that only one model hears move to
+the time of the other. Those chords are strummed fast and hardly fell apart before (3 of 1,909 string pairs).
+Of "That's What I Like", which has almost no guitar, more notes became thirty-seconds (102 to 122).
+
+What remains of them in "Remember Me" stands mostly in bars where the beat tracker loses the beat.

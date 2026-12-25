@@ -136,6 +136,8 @@ export interface Correction {
 
 /** One column of the tab. No notes means a rest. */
 export interface TabBeat {
+  /** The strings were struck one by one. Down: from the low E to the high E. */
+  strum?: 'down' | 'up' | null;
   start: number;
   value: number;
   dots: number;

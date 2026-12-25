@@ -187,6 +187,7 @@ class TabBeat(BaseModel):
     dots: int
     triplet: bool
     notes: list[TabNote]
+    strum: Literal["down", "up"] | None = None  # crossed string by string, slowly enough to tell
 
 
 class TabBar(BaseModel):

@@ -293,3 +293,58 @@ def test_drop_d_is_also_recognised_above_a_capo():
     low = [(40, 0.5 * i, 0.5 * i + 0.4) for i in range(6)]  # D strings, two frets up
     assert build_tab(raw, second(*low), MEASURES, BEATS, capo=2).neck == Neck("drop_d", 2)
     assert build_tab(raw, second(*low), MEASURES, BEATS).neck == Neck("standard", 0)
+
+
+# A C chord, from the low strings to the high ones: (string, fret, pitch).
+C_CHORD = [(5, 3, 48), (4, 2, 52), (3, 0, 55), (2, 1, 60)]
+
+
+def rolled(start, apart, strings=C_CHORD):
+    return [(start + i * apart, s, f, 0.5) for i, (s, f, _) in enumerate(strings)]
+
+
+@pytest.mark.parametrize("apart", [0.0, 0.015, 0.04])
+def test_a_strummed_chord_is_one_column(apart):
+    bars, count, *_ = tab(heard(*rolled(0.5, apart), (1.0, 1, 0, 0.4)))
+    assert count == 5
+    assert columns(bars[0])[0] == [(24, [(2, 1), (3, 0), (4, 2), (5, 3)]), (48, [(1, 0)])]
+
+
+def test_a_strum_says_which_way_the_hand_went():
+    def sign(raw):
+        struck = [c for c in tab(raw)[0][0].content if c.notes and not c.notes[0].tied]
+        return struck[0].strum
+
+    assert sign(heard(*rolled(0.5, 0.03))) == "down"
+    assert sign(heard(*rolled(0.5, 0.03, C_CHORD[::-1]))) == "up"
+    assert sign(heard(*rolled(0.5, 0.0))) is None  # plucked, or too fast to tell
+
+
+def test_a_slow_roll_that_one_model_reports_three_times_is_one_chord():
+    # Beats of 0.8 s. Guitab hears the strings one by one, MuScriptor the whole chord, repeatedly.
+    beats = np.arange(9) * 0.8
+    measures = [Measure(number=i + 1, start=i * 3.2, end=(i + 1) * 3.2, beats=4) for i in range(2)]
+    chord = [(pitch, at, at + 0.5) for at in (0.8, 0.94, 1.08) for *_, pitch in C_CHORD]
+    raw = heard(*rolled(0.8, 0.09), (1.6, 1, 0, 0.4))
+    made = build_tab(raw, second(*chord, (64, 1.6, 2.0)), measures, beats)
+    struck = [c for c in made.bars[0].content if c.notes and not c.notes[0].tied]
+    assert [len(c.notes) for c in struck] == [4, 1]
+    assert struck[0].strum == "down" and all(n.sure for n in struck[0].notes)
+
+
+def test_a_chord_that_is_really_struck_again_stays():
+    # Sixteenths at 120 BPM: both models hear every string twice.
+    twice = [*rolled(0.5, 0.0), *rolled(0.625, 0.0)]
+    other = second(*[(p, at, at + 0.1) for at in (0.5, 0.625) for *_, p in C_CHORD])
+    bars, count, *_ = tab(heard(*twice), other)
+    assert count == 8 and [at for at, _ in columns(bars[0])[0]] == [24, 30]
+
+
+def test_fast_single_notes_are_not_a_strum():
+    # Thirty-second notes at 60 BPM, one string after the other: too even and too slow for a strum.
+    beats = np.arange(9.0)
+    measures = [Measure(number=i + 1, start=i * 4, end=(i + 1) * 4, beats=4) for i in range(2)]
+    places = [(5, 3), (4, 2), (3, 0), (2, 1), (1, 0), (2, 1), (3, 0), (4, 2)]
+    raw = heard(*[(1 + i / 8, s, f, 0.1) for i, (s, f) in enumerate(places)])
+    made = build_tab(raw, None, measures, beats)
+    assert [at for at, _ in columns(made.bars[0])[0]] == [24 + 3 * i for i in range(8)]

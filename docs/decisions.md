@@ -270,3 +270,20 @@ A clip is recognised by an audio fingerprint, not by its file name or a hash of 
 trimmed copy works too. Comparing the sound with the labels alone needed no stored sound, but confused
 7 of 360 clips, and a wrong "original" is worse than none. The threshold of 0.72 equal bits lies far from
 both sides ([benchmarks](benchmarks.md)).
+
+### 40. First the movement of the hand, then the rhythm
+The owner saw thirty-second notes where the player simply strums. Every note used to get its own place in
+the bar, so a chord whose strings sound one after the other fell apart. Now notes are first put together as
+strokes, and a stroke gets one place. How long a strum may take depends on the tempo: at most half a
+sixteenth between strings, or fast picking would turn into chords.
+
+A slow roll fools both models. MuScriptor reports the whole chord at one moment, sometimes three times in a
+row; Guitab hears each string at its own moment. If Guitab hears no string twice, the hand moved once. Notes
+that each model hears alone, at the same pitch and within a sixteenth, are one note.
+
+An arrow is only drawn when the strings follow each other over 40 ms or more. In a video that shows its
+own tab, chords marked as strummed took 46 to 302 ms and plucked ones mostly under 15. A fast strum looks
+like a plucked chord to these models, so it is written as a chord without an arrow.
+
+Finer places than sixteenths are only used where strokes are really that close. Triplets need a fifth of
+the beats: straight songs in GuitarSet stay below that. Numbers: [benchmarks](benchmarks.md).

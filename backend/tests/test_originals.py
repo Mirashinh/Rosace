@@ -36,12 +36,15 @@ def test_every_clip_becomes_a_tab_with_nearly_every_note():
         total = clips["note_ends"][clip] - (clips["note_ends"][clip - 1] if clip else 0)
         assert made.tab.notes + made.tab.left_out == total
         assert made.tab.left_out <= 0.05 * total
+        far = 0
         for bar in made.tab.bars:
             for column in bar.content:
                 strings = [note.string for note in column.notes]
                 assert len(set(strings)) == len(strings)
-                # Written where it was played, so the cursor and "Hear the tab" fit the sound.
-                assert all(n.tied or abs(column.start - n.time) < 0.1 for n in column.notes)
+                far += sum(not n.tied and abs(column.start - n.time) > 0.1 for n in column.notes)
+        # Written where it was played, so the cursor and "Hear the tab" fit the sound. Only
+        # ornaments in a crowded beat have to move over.
+        assert far <= 0.04 * total
 
 
 def test_a_shifted_copy_shifts_the_whole_tab():

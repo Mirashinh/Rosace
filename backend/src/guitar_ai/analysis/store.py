@@ -371,7 +371,7 @@ class AnalysisStore:
         run, raw = found
         strokes = find_strokes(RawStrums(raw["scores"], float(raw["frames_per_second"])))
         neck = find_neck(heard.notes, song.tuning, song.capo)
-        notes = combine(heard.tab, heard.notes, neck, heard.clean)
+        notes = combine(heard.tab, heard.notes, neck, heard.clean, grid[1])
         reading = read_strums(strokes, [note.onset for note in notes], grid[0])
         return StrumAnalysis(
             strokes=[
