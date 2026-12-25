@@ -1,5 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
 import bravura from '@coderline/alphatab/font/Bravura.woff2?url';
+import { columnTicks } from '../../lib/corrections';
 import type { TabAnalysis } from '../../types/music';
 
 /** The only file that knows alphaTab, besides the view that hosts it. Loaded when a tab is shown. */
@@ -9,11 +10,13 @@ const color = (r: number, g: number, b: number, a = 255) => new alphaTab.model.C
 const INK = color(239, 232, 220);
 const UNSURE = color(143, 133, 120);
 const REVIEWED = color(130, 196, 188); // --color-reviewed
+const CORRECTED = color(157, 188, 240); // --color-corrected
 
 export function makeSettings(): alphaTab.Settings {
   const settings = new alphaTab.Settings();
   settings.core.useWorkers = false; // one guitar part renders in a fraction of a second
   settings.core.enableLazyLoading = false;
+  settings.core.includeNoteBounds = true; // to know where the strings are drawn
   settings.core.smuflFontSources = new Map([[alphaTab.FontFileFormat.Woff2, bravura]]);
   settings.player.playerMode = alphaTab.PlayerMode.Disabled; // our engine plays the recording
   settings.display.layoutMode = alphaTab.LayoutMode.Page;
@@ -57,7 +60,14 @@ export function readScore(tex: string, tab: TabAnalysis, settings: alphaTab.Sett
       for (const note of beat?.notes ?? []) {
         // alphaTab counts strings from the low E.
         const ours = column.notes.find((n) => n.string === 7 - note.string);
-        const shade = ours?.review ? REVIEWED : ours?.sure === false ? UNSURE : null;
+        const shade =
+          ours?.correction != null
+            ? CORRECTED
+            : ours?.review
+              ? REVIEWED
+              : ours?.sure === false
+                ? UNSURE
+                : null;
         if (!shade) continue;
         note.style = new alphaTab.model.NoteStyle();
         note.style.colors.set(alphaTab.model.NoteSubElement.GuitarTabFretNumber, shade);
@@ -79,6 +89,7 @@ export function toGuitarPro(score: Score, settings: alphaTab.Settings): Uint8Arr
 export interface Place {
   start: number;
   bar: number;
+  tick: number;
   x: number;
 }
 
@@ -89,21 +100,56 @@ export interface BarBox {
   height: number;
 }
 
+/** How the strings of every bar are drawn: string s is at `top + (s - 1) * gap`. */
+export interface Strings {
+  gap: number;
+  top: number[];
+}
+
 /** Called after drawing: the places of all columns, and the box of every bar. */
 export function readLayout(api: alphaTab.AlphaTabApi, score: Score, tab: TabAnalysis) {
   const lookup = api.boundsLookup;
   const bars = score.tracks[0]!.staves[0]!.bars;
   const places: Place[] = [];
   const boxes: BarBox[] = [];
+  const heads: { bar: number; string: number; y: number }[] = [];
   tab.bars.forEach((bar, i) => {
     const box = lookup?.findMasterBarByIndex(i)?.visualBounds;
     if (!box) return;
     boxes[i] = { x: box.x, y: box.y, width: box.w, height: box.h };
+    const ticks = columnTicks(bar);
     bar.content.forEach((column, j) => {
       const beat = bars[i]?.voices[0]!.beats[j];
       const bounds = beat && lookup?.findBeat(beat);
-      if (bounds) places.push({ start: column.start, bar: i, x: bounds.onNotesX });
+      if (!bounds) return;
+      places.push({ start: column.start, bar: i, tick: ticks[j]!, x: bounds.onNotesX });
+      for (const { note, noteHeadBounds: head } of bounds.notes ?? [])
+        heads.push({ bar: i, string: 7 - note.string, y: head.y + head.h / 2 });
     });
   });
-  return { places, boxes };
+  return { places, boxes, strings: findStrings(boxes, heads) };
 }
+
+/** alphaTab tells where notes are, not where strings are. Two notes of a chord give the distance. */
+function findStrings(
+  boxes: BarBox[],
+  heads: { bar: number; string: number; y: number }[],
+): Strings | null {
+  const gaps = heads.flatMap((a, i) => {
+    const b = heads[i + 1];
+    return b && b.bar === a.bar && b.string !== a.string ? [(b.y - a.y) / (b.string - a.string)] : [];
+  });
+  if (!gaps.length) return null;
+  const gap = median(gaps);
+  // Bars on one line share their strings. A line without notes looks like the others.
+  const lines = new Map<number, number[]>();
+  for (const { bar, string, y } of heads) {
+    const line = boxes[bar]!.y;
+    lines.set(line, [...(lines.get(line) ?? []), y - (string - 1) * gap - line]);
+  }
+  const usual = median([...lines.values()].flat());
+  const top = boxes.map(({ y }) => y + (lines.has(y) ? median(lines.get(y)!) : usual));
+  return { gap, top };
+}
+
+const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1]!;

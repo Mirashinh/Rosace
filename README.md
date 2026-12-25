@@ -45,6 +45,9 @@ models; after that, everything except YouTube links works offline.
   bars to loop, and save the result for Guitar Pro. A tab is a first draft to correct by ear. Paler
   notes are less certain. **T** plays the written tab with the song, or alone if you mute the song
   with **M**, and **Guitab only** shows the tab without the second opinion.
+- **Correct notes** with the pencil above the tab, or **E**. Click a note or a free place on a string and
+  type its fret. Arrows move the selection; with ⌥ they move the note. ⌫ removes, ⌘Z undoes. Corrected
+  notes are blue. They are saved as you go, and stay when you change the tuning or make a new tab.
 - Settings lists all keyboard shortcuts.
 
 Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. The

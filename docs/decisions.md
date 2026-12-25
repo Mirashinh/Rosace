@@ -242,3 +242,17 @@ A night of training on separated guitars gave 1.3% better notes in tests and no 
 songs ([benchmarks](benchmarks.md)). The bar was 10%, so it is not offered. Even on perfectly clean guitar the
 original would not reach that figure. What limits the tabs is the separator, and Guitab itself on clean guitar.
 More of the same training will not help; more kinds of real guitar with true labels might.
+
+### 38. A correction says what sounds, not where it is written
+Correcting is the owner's work, so it must not vanish when the tab around it changes. A correction is
+stored in seconds and pitches: at 0.51 s there is not an E but an F, on string 4. Another tuning only
+changes its fret, other beats only its place in the bar, and a new separation may even agree with it.
+An AI review does the opposite: it is tied to one exact draft, because nobody checked its changes.
+
+Corrections come last, after the models and after a review, and count in every reading of the tab.
+They replace a draft note only on the same string. Whatever no longer fits (outside every bar, or a
+pitch this tuning cannot play) is counted as left out and stays stored. The models' result is one
+click away, and a review keeps seeing the draft without corrections.
+
+The browser sends the whole list each time. So undo is simply the previous list, and a half-saved
+state cannot exist. New notes land on sixteenths, or on thirds where the beat already is a triplet.

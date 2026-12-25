@@ -45,6 +45,7 @@ from ..schemas import (
     TempoSection,
 )
 from .chords import build_chords, count_raw
+from .corrections import Corrections, correct
 from .measures import build_beats, build_measures, build_tempo, estimate_meter
 from .steady import SteadyBeats, steady_beats
 from .strums import find_strokes, read_strums
@@ -170,6 +171,7 @@ class AnalysisStore:
         self.settings = settings
         self.db = db
         self.reviews = Archive(db)
+        self.corrections = Corrections(db)
 
     def folder(self, run_id: str) -> Path:
         return self.settings.analysis_dir / run_id
@@ -317,8 +319,13 @@ class AnalysisStore:
         return arrange(heard.tab, notes, *grid, heard.clean, song.tuning, song.capo), *grid
 
     def tab(
-        self, song: Song, steady: bool = True, reading: TabReading = "combined"
+        self,
+        song: Song,
+        steady: bool = True,
+        reading: TabReading = "combined",
+        corrected: bool = True,
     ) -> TabAnalysis | None:
+        """``corrected``: with what the owner corrected. It counts in every reading."""
         heard, both = self._heard(song.id), reading != "guitab"
         if not (made := self._arrange(song, heard, steady, both)):
             return None
@@ -328,6 +335,10 @@ class AnalysisStore:
             draft = replace(draft, groups=apply(draft.groups, edits, draft.neck))
         elif reading == "reviewed":
             reading = "combined"
+        corrections = self.corrections.of(song.id)
+        if corrected and corrections:
+            groups, lost = correct(draft.groups, corrections, draft.neck, *grid)
+            draft = replace(draft, groups=groups, left_out=draft.left_out + lost)
         tab = write_tab(draft, *grid)
         return TabAnalysis(
             reading=reading,
@@ -343,6 +354,8 @@ class AnalysisStore:
             has_second=heard.second is not None,
             separator=heard.separator,
             has_review=bool(edits),
+            corrected=corrected and bool(corrections),
+            corrections=corrections,
         )
 
     def strums(self, song: Song, steady: bool = True) -> StrumAnalysis | None:

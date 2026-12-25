@@ -59,7 +59,7 @@ function column(beat: TabBeat, chord: string | undefined, stroke: string[]): str
 export const ARROWS = { down: '↓', up: '↑', unclear: '•' } as const;
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const pitchName = (midi: number) => `${NOTES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+export const pitchName = (midi: number) => `${NOTES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
 /** Guitar Pro and its fonts expect plain # and b. */
 const plain = (name: string) => name.replace(/♯/g, '#').replace(/♭/g, 'b');

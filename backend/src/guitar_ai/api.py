@@ -32,6 +32,7 @@ from .schemas import (
     ChatGPTStatus,
     ChordAnalysis,
     ChordLevel,
+    CorrectionsUpdate,
     Health,
     ImportResult,
     Job,
@@ -205,10 +206,28 @@ def song_chords(s: S, song_id: str, level: ChordLevel = "standard") -> ChordAnal
 
 @router.get("/songs/{song_id}/tab")
 def song_tab(
-    s: S, song_id: str, steady: bool = True, reading: TabReading = "combined"
+    s: S,
+    song_id: str,
+    steady: bool = True,
+    reading: TabReading = "combined",
+    corrected: bool = True,
 ) -> TabAnalysis | None:
     """Needs beats, separated instruments and Guitab. None until all three are there."""
-    return s.store.tab(s.library.get(song_id), steady, reading)
+    return s.store.tab(s.library.get(song_id), steady, reading, corrected)
+
+
+@router.put("/songs/{song_id}/corrections")
+def correct_tab(
+    s: S,
+    song_id: str,
+    body: CorrectionsUpdate,
+    steady: bool = True,
+    reading: TabReading = "combined",
+) -> TabAnalysis | None:
+    """Replaces all corrections of a song, and answers with the tab that follows."""
+    song = s.library.get(song_id)
+    s.store.corrections.save(song.id, body.corrections)
+    return s.store.tab(song, steady, reading)
 
 
 @router.get("/songs/{song_id}/strums")

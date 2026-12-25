@@ -19,6 +19,7 @@ import type {
   BeatAnalysis,
   ChatGPTStatus,
   ChordAnalysis,
+  Correction,
   Health,
   Job,
   ChordLevel,
@@ -111,6 +112,11 @@ interface AppState extends Preferences {
   /** Null while not separated, and when the recording has hardly any guitar. */
   guitarPeaks: Int8Array | null;
   tab: TabAnalysis | null;
+  /** Whether the tab shows the corrections, or what the models heard. */
+  corrected: boolean;
+  /** Earlier and undone lists of corrections, since this song was opened. */
+  undoable: Correction[][];
+  redoable: Correction[][];
   strums: StrumAnalysis | null;
   /** What a review of this tab would send, or has done. Null without a tab. */
   review: ReviewState | null;
@@ -165,6 +171,14 @@ interface AppState extends Preferences {
   toggleHearTab(): void;
   setTabVolume(volume: number): void;
   setTabReading(reading: TabReading): Promise<void>;
+  setCorrected(corrected: boolean): Promise<void>;
+  /**
+   * Change the corrections of the tab as it is by then: edits wait for each other. Null changes
+   * nothing. `join`: one step with the previous edit, for undo.
+   */
+  correct(change: (tab: TabAnalysis) => Correction[] | null, join?: boolean): Promise<void>;
+  undo(): Promise<void>;
+  redo(): Promise<void>;
   setShowStrums(show: boolean): void;
   loadAccount(): Promise<void>;
   /** Opens the browser. Without an account, another one is added. */
@@ -185,6 +199,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 let loading: AbortController | null = null;
 let noticeId = 0;
 let tabRequests = 0;
+let lastEdit: Promise<void> = Promise.resolve();
 
 export const useApp = create<AppState>()((set, get) => {
   /** Run something for the open song, ignoring the answer if another opened meanwhile. */
@@ -200,9 +215,9 @@ export const useApp = create<AppState>()((set, get) => {
       ? forSong(
           async (id) => {
             const request = ++tabRequests;
-            const { steadyBeats: steady, tabReading: reading } = get();
+            const { steadyBeats: steady, tabReading: reading, corrected } = get();
             const [tab, review] = await Promise.all([
-              api.tab(id, steady, reading),
+              api.tab(id, steady, reading, corrected),
               api.review(id, steady),
             ]);
             return { request, tab, review };
@@ -323,6 +338,29 @@ export const useApp = create<AppState>()((set, get) => {
     }
   };
 
+  type History = Pick<AppState, 'undoable' | 'redoable'>;
+
+  /** One edit after the other, each on the tab that the one before it left. */
+  const edit = (change: (tab: TabAnalysis) => { list: Correction[]; history: History } | null) => {
+    lastEdit = lastEdit.then(async () => {
+      const { song, tab, steadyBeats, tabReading } = get();
+      const next = tab && change(tab);
+      if (!song || !next) return;
+      const request = ++tabRequests;
+      try {
+        const saved = await api.correct(song.id, steadyBeats, tabReading, next.list);
+        if (get().song?.id !== song.id) return;
+        set({ ...next.history, corrected: true });
+        // Something else asked for a tab meanwhile, maybe before this was saved.
+        if (request === tabRequests) set({ tab: saved });
+        else await loadResult('tab');
+      } catch (error) {
+        get().notify(`That correction was not saved. ${message(error)}`, 'error');
+      }
+    });
+    return lastEdit;
+  };
+
   const refreshJobs = () => forSong(api.jobs, (jobs) => jobs.forEach(receive));
 
   return {
@@ -339,6 +377,9 @@ export const useApp = create<AppState>()((set, get) => {
     stems: null,
     guitarPeaks: null,
     tab: null,
+    corrected: true,
+    undoable: [],
+    redoable: [],
     strums: null,
     review: null,
     chatgpt: null,
@@ -500,6 +541,9 @@ export const useApp = create<AppState>()((set, get) => {
         stems: null,
         guitarPeaks: null,
         tab: null,
+        corrected: true,
+        undoable: [],
+        redoable: [],
         strums: null,
         review: null,
         jobs: {},
@@ -678,6 +722,38 @@ export const useApp = create<AppState>()((set, get) => {
         get().notify(message(error), 'error');
       }
     },
+    async setCorrected(corrected) {
+      set({ corrected });
+      try {
+        await loadResult('tab');
+      } catch (error) {
+        get().notify(message(error), 'error');
+      }
+    },
+    correct: (change, join = false) =>
+      edit((tab) => {
+        // Without the corrections in view, an edit would not know what it changes.
+        const list = tab.corrections.length && !tab.corrected ? null : change(tab);
+        const { undoable } = get();
+        const past = join && undoable.length ? undoable : [...undoable, tab.corrections];
+        return list && { list, history: { undoable: past, redoable: [] } };
+      }),
+    undo: () =>
+      edit((tab) => {
+        const { undoable, redoable } = get();
+        const list = undoable.at(-1);
+        if (!list) return null;
+        const history = { undoable: undoable.slice(0, -1), redoable: [...redoable, tab.corrections] };
+        return { list, history };
+      }),
+    redo: () =>
+      edit((tab) => {
+        const { undoable, redoable } = get();
+        const list = redoable.at(-1);
+        if (!list) return null;
+        const history = { undoable: [...undoable, tab.corrections], redoable: redoable.slice(0, -1) };
+        return { list, history };
+      }),
     setShowStrums: (showStrums) => set({ showStrums }),
     loadAccount: () => account(api.chatgpt),
     signIn: (id) => account(() => api.signIn(id)),

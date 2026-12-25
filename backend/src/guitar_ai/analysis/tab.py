@@ -75,6 +75,7 @@ class Heard:
     sure: bool | None  # heard by both models; None when only one model listened
     string: int | None = None  # where Guitab hears it
     review: ReviewMark | None = None  # what an AI review did to it
+    correction: int | None = None  # which correction by the owner put it here
 
 
 @dataclass(frozen=True)
@@ -433,7 +434,15 @@ def write_bars(groups: list[Group], measures: list[Measure], beats: np.ndarray) 
             tied = False
             for ticks, value, dots, third in _values(start, end - start, triplet):
                 notes = [
-                    TabNote(string=s, fret=f, tied=tied, sure=n.sure, review=n.review)
+                    TabNote(
+                        string=s,
+                        fret=f,
+                        tied=tied,
+                        sure=n.sure,
+                        review=n.review,
+                        time=n.onset,
+                        correction=n.correction,
+                    )
                     for n, (s, f) in (
                         zip(group.notes, group.positions, strict=True) if group else ()
                     )
@@ -472,6 +481,7 @@ def write_bars(groups: list[Group], measures: list[Measure], beats: np.ndarray) 
                 start=measure.start,
                 end=measure.end,
                 beats=measure.beats,
+                edges=edges.tolist(),
                 content=written,
             )
         )

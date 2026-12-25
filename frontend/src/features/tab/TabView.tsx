@@ -1,15 +1,17 @@
 import type { AlphaTabApi, Settings } from '@coderline/alphatab';
-import { Download, Ear, Minus, Plus } from 'lucide-react';
+import { Download, Ear, Minus, Pencil, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useActiveIndex, useFrame } from '../../audio/usePosition';
 import { toAlphaTex } from '../../lib/alphatex';
+import { noteAt, slotsOf, timeAt, type Spot } from '../../lib/corrections';
 import { strokesOnTab } from '../../lib/strokes';
 import { indexAt } from '../../lib/time';
 import { describeSetup } from '../../lib/tunings';
 import { Button, IconButton, Segments } from '../../lib/ui';
 import { engine, isBusy, useApp } from '../../services/store';
 import type { ChordEvent, TabAnalysis, TabReading } from '../../types/music';
-import type { BarBox, Place } from './score';
+import type { BarBox, Place, Strings } from './score';
+import { TabEditor } from './TabEditor';
 import { CLEANER } from './TabPrompt';
 
 type Tools = typeof import('./score');
@@ -19,6 +21,12 @@ interface Drawing {
   tools: Tools;
   api: AlphaTabApi;
   settings: Settings;
+}
+
+interface Layout {
+  places: Place[];
+  boxes: BarBox[];
+  strings: Strings | null;
 }
 
 const NO_CHORDS: ChordEvent[] = [];
@@ -38,9 +46,13 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
   const scroller = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
-  const [layout, setLayout] = useState<{ places: Place[]; boxes: BarBox[] } | null>(null);
+  const [layout, setLayout] = useState<Layout | null>(null);
   const shown = useRef<{ score: Score; tab: TabAnalysis } | null>(null);
   const [selection, setSelection] = useState<[number, number] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [chosen, setChosen] = useState<Spot | null>(null);
+  // Other beats make other bars.
+  const spot = editing && chosen && tab.bars[chosen.bar] ? chosen : null;
 
   useEffect(() => {
     let api: AlphaTabApi | undefined;
@@ -72,7 +84,8 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
     const tex = toAlphaTex(tab, chords, { title, artist }, { on: strokes, as: 'arrows' });
     const score = tools.readScore(tex, tab, settings);
     shown.current = { score, tab };
-    setLayout(null);
+    // After an edit the old layout serves until the new one is there, so nothing flickers.
+    setLayout((old) => (old?.boxes.length === tab.bars.length ? old : null));
     api.renderScore(score, [0]);
   }, [drawing, tab, chords, strokes, title, artist]);
 
@@ -110,13 +123,55 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
   useEffect(() => {
     const area = scroller.current;
     const box = layout?.boxes[active];
-    if (!area || !box) return;
+    if (!area || !box || (editing && !engine.state.playing)) return;
     // Keep the current line near the top, so the next ones can be read ahead.
     const top = box.y - 12;
     if (top < area.scrollTop || box.y + box.height * 2 > area.scrollTop + area.clientHeight)
       area.scrollTo({ top, behavior: engine.state.playing ? 'smooth' : 'instant' });
     // Only when the line changes, not on every bar.
   }, [line, layout]);
+
+  /** Where a place on the tab is drawn. */
+  const pixels = ({ bar, tick, string }: Spot) => {
+    const box = layout?.boxes[bar];
+    if (!box || !layout?.strings) return null;
+    const columns = layout.places.filter((place) => place.bar === bar);
+    const i = columns.findLastIndex((place) => place.tick <= tick);
+    const from = columns[i];
+    if (!from) return null;
+    const to = columns[i + 1] ?? { tick: tab.bars[bar]!.beats * 24, x: box.x + box.width };
+    const part = (tick - from.tick) / Math.max(to.tick - from.tick, 1);
+    const { top, gap } = layout.strings;
+    return { x: from.x + part * (to.x - from.x), y: top[bar]! + (string - 1) * gap, gap };
+  };
+
+  const select = (next: Spot | null) => {
+    setChosen(next);
+    const bar = next && tab.bars[next.bar];
+    // Then Space plays from the note that is being corrected.
+    if (bar && !engine.state.playing) useApp.getState().seek(timeAt(bar, next.tick));
+    const at = next && pixels(next);
+    const area = scroller.current;
+    if (!at || !area) return;
+    if (at.y < area.scrollTop + 40) area.scrollTo({ top: at.y - 80 });
+    if (at.y > area.scrollTop + area.clientHeight - 60)
+      area.scrollTo({ top: at.y - area.clientHeight + 120 });
+  };
+
+  const startEditing = (on: boolean) => {
+    setEditing(on);
+    setChosen(null);
+    if (on && !useApp.getState().corrected) void useApp.getState().setCorrected(true);
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const typing = (event.target as HTMLElement).matches('input:not([type=range]), textarea');
+      if (event.key.toLowerCase() !== 'e' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (!typing && !document.querySelector('dialog[open]')) startEditing(!editing);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   /** The bar under the pointer, and the time of the column nearest to it. */
   const under = (event: { clientX: number; clientY: number }) => {
@@ -134,6 +189,23 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
       columns[0]!,
     );
     return { bar, time: nearest?.start ?? tab.bars[bar]!.start };
+  };
+
+  /** The place to edit nearest to the pointer. Written notes attract it. */
+  const spotUnder = (event: { clientX: number; clientY: number }): Spot | null => {
+    const origin = host.current?.getBoundingClientRect();
+    const bar = under(event)?.bar;
+    if (!origin || bar === undefined || !layout?.strings) return null;
+    const { top, gap } = layout.strings;
+    const line = Math.round((event.clientY - origin.top - top[bar]!) / gap) + 1;
+    const string = Math.min(Math.max(line, 1), 6);
+    const far = (tick: number) => {
+      const at = pixels({ bar, tick, string });
+      const away = Math.abs((at?.x ?? Infinity) - (event.clientX - origin.left));
+      return noteAt(tab, { bar, tick, string }) ? away - gap : away;
+    };
+    const slots = slotsOf(tab.bars[bar]!);
+    return { bar, string, tick: slots.reduce((best, tick) => (far(tick) < far(best) ? tick : best)) };
   };
 
   useEffect(() => {
@@ -181,8 +253,20 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
   return (
     <section aria-label="Tablature" className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-9 shrink-0 items-center justify-between gap-3 px-5 text-[12px] text-muted">
-        <Legend tab={tab} />
-        <div className="flex items-center gap-0.5">
+        {editing ? (
+          <TabEditor tab={tab} spot={spot} onSelect={select} onClose={() => startEditing(false)} />
+        ) : (
+          <Legend tab={tab} />
+        )}
+        <div className="flex shrink-0 items-center gap-0.5">
+          <IconButton
+            label={editing ? 'Stop correcting' : 'Correct notes'}
+            shortcut="E"
+            active={editing}
+            onClick={() => startEditing(!editing)}
+          >
+            <Pencil size={14} />
+          </IconButton>
           <IconButton label="Hear the tab" shortcut="T" active={hearTab} onClick={toggleHearTab}>
             <Ear size={14} />
           </IconButton>
@@ -202,12 +286,17 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
         <div
           className="relative cursor-pointer touch-none"
           onPointerDown={(event: PointerEvent) => {
-            const spot = event.button === 0 ? under(event) : null;
-            if (spot) setSelection([spot.bar, spot.bar]);
+            if (event.button !== 0) return;
+            if (editing) {
+              select(spotUnder(event));
+              return;
+            }
+            const bar = under(event)?.bar;
+            if (bar !== undefined) setSelection([bar, bar]);
           }}
           onPointerMove={(event) => {
-            const spot = selection && under(event);
-            if (spot && spot.bar !== selection[1]) setSelection([selection[0], spot.bar]);
+            const bar = selection && under(event)?.bar;
+            if (selection && bar != null && bar !== selection[1]) setSelection([selection[0], bar]);
           }}
         >
           {layout?.boxes.map((box, i) =>
@@ -230,6 +319,7 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
               {tab.bars[i]!.number || '·'}
             </span>
           ))}
+          {spot && <Selected at={pixels(spot)} />}
           <div ref={host} className="relative" />
           <div
             ref={cursor}
@@ -239,6 +329,18 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function Selected({ at }: { at: { x: number; y: number; gap: number } | null }) {
+  if (!at) return null;
+  const [width, height] = [at.gap * 1.7, at.gap * 1.25];
+  return (
+    <div
+      aria-hidden
+      className="absolute rounded-[3px] border border-corrected bg-corrected/20"
+      style={{ left: at.x - width / 2, top: at.y - height / 2, width, height }}
+    />
   );
 }
 
@@ -252,7 +354,8 @@ function Legend({ tab }: { tab: TabAnalysis }) {
   const quick = useApp((s) => s.stems?.run.model_id !== CLEANER);
   const cleaner = useApp((s) => s.health?.models.find((m) => m.id === CLEANER));
   const busy = useApp((s) => Object.values(s.jobs).some(isBusy));
-  const { makeTab, setTabReading } = useApp.getState();
+  const { makeTab, setCorrected, setTabReading } = useApp.getState();
+  const count = tab.corrections.length;
   const reviewed = tab.reading === 'reviewed';
   const pale = !reviewed && tab.second !== null && tab.sure < tab.notes;
   const setup = describeSetup(tab.tuning_name, tab.capo);
@@ -286,6 +389,19 @@ function Legend({ tab }: { tab: TabAnalysis }) {
           </>
         )}
       </p>
+      {count > 0 && (
+        <button
+          type="button"
+          aria-pressed={tab.corrected}
+          title={tab.corrected ? 'Show what the models heard' : 'Show your corrections again'}
+          onClick={() => void setCorrected(!tab.corrected)}
+          className={`h-6 shrink-0 rounded-control px-2 transition-colors hover:bg-raised ${
+            tab.corrected ? 'text-corrected' : 'text-faint line-through'
+          }`}
+        >
+          {count} {count === 1 ? 'correction' : 'corrections'}
+        </button>
+      )}
       {quick && cleaner && (
         <Button
           className="h-6 shrink-0 px-2 text-[12px]"

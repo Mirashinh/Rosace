@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .models.base import AnalysisKind, StemName
 
@@ -147,12 +147,36 @@ class StemAnalysis(BaseModel):
     run: ModelRun
 
 
+class Correction(BaseModel):
+    """What the owner says about one note. In seconds and pitches, so that it outlives a draft."""
+
+    time: float = Field(ge=0, allow_inf_nan=False)  # when the note is heard, or a new one starts
+    pitch: int | None = Field(default=None, ge=0, le=127)  # what was wrong; None for a new note
+    to_time: float | None = Field(default=None, ge=0, allow_inf_nan=False)  # None: same place
+    to_pitch: int | None = Field(default=None, ge=0, le=127)  # None: there is no note
+    to_string: int | None = Field(default=None, ge=1, le=6)
+
+    @model_validator(mode="after")
+    def _says_something(self) -> Correction:
+        if self.pitch is None and self.to_pitch is None:
+            raise ValueError("A correction needs a note")
+        if (self.to_pitch is None) != (self.to_string is None):
+            raise ValueError("A corrected note needs both a pitch and a string")
+        return self
+
+
+class CorrectionsUpdate(BaseModel):
+    corrections: list[Correction] = Field(max_length=20_000)
+
+
 class TabNote(BaseModel):
     string: int  # 1 is the high E
     fret: int  # counted from the capo
     tied: bool  # still sounding, not struck again
     sure: bool | None  # heard by both models; None when only one model listened
     review: ReviewMark | None = None
+    time: float  # when it was heard, which is not exactly where it is written
+    correction: int | None = None  # its number in the list of corrections
 
 
 class TabBeat(BaseModel):
@@ -170,6 +194,7 @@ class TabBar(BaseModel):
     start: float
     end: float
     beats: int
+    edges: list[float]  # when every beat starts, and the end of the bar
     content: list[TabBeat]
 
 
@@ -187,6 +212,8 @@ class TabAnalysis(BaseModel):
     has_second: bool  # whether there is one to use
     separator: str  # what isolated the guitar
     has_review: bool = False  # whether a review changed anything in this very draft
+    corrected: bool = False  # whether the corrections are in it
+    corrections: list[Correction] = Field(default_factory=list)  # all of them, either way
 
 
 class StrumPassage(BaseModel):

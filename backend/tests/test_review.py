@@ -757,7 +757,7 @@ def test_older_libraries_open_unchanged(tmp_path):
     path = tmp_path / "old.db"
     with sqlite3.connect(path) as raw:
         raw.executescript(db.SCHEMA)
-        raw.executescript("DROP TABLE review_passages; DROP TABLE reviews;")
+        raw.executescript("DROP TABLE corrections; DROP TABLE review_passages; DROP TABLE reviews;")
         raw.execute("PRAGMA user_version = 3")
         raw.execute(
             "INSERT INTO songs (id, source_hash, title, original_filename, format, sample_rate,"
@@ -766,3 +766,4 @@ def test_older_libraries_open_unchanged(tmp_path):
     with db.Database(path).connect() as opened:
         assert opened.execute("SELECT title FROM songs").fetchone()[0] == "t"
         assert opened.execute("SELECT count(*) FROM review_passages").fetchone()[0] == 0
+        assert opened.execute("SELECT count(*) FROM corrections").fetchone()[0] == 0

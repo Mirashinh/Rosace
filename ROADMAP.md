@@ -72,9 +72,9 @@
 - [ ] Compare BTC-CL with 2E1D, if the chords disappoint
 
 ## Next: Milestone 6, intelligent correction
-- [ ] Correct a note by hand
+- [x] Correct notes by hand: fret, string, time, add, remove, undo; kept through every change of the tab
 - [ ] Alternative fingerings; a personal fingering style
-- [ ] Fine-tune Guitab on separated guitars (needs approval and training data)
+- [x] Fine-tune Guitab on separated guitars: +1.3%, not worth using (docs/benchmarks.md)
 - [ ] Consensus between models, only after each one's quality is known
 
 ## Later

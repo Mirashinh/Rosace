@@ -3,6 +3,7 @@ import type {
   BeatAnalysis,
   ChatGPTStatus,
   ChordAnalysis,
+  Correction,
   Health,
   Job,
   ChordLevel,
@@ -110,8 +111,16 @@ export const api = {
     new Int8Array(await (await call(`/songs/${id}/peaks`)).arrayBuffer()),
   guitarPeaks: async (id: string) =>
     new Int8Array(await (await call(`/songs/${id}/stems/guitar/peaks`)).arrayBuffer()),
-  tab: (id: string, steady: boolean, reading: TabReading) =>
-    request<TabAnalysis | null>(`/songs/${id}/tab?steady=${steady}&reading=${reading}`),
+  tab: (id: string, steady: boolean, reading: TabReading, corrected: boolean) =>
+    request<TabAnalysis | null>(
+      `/songs/${id}/tab?steady=${steady}&reading=${reading}&corrected=${corrected}`,
+    ),
+  /** Replaces all corrections, and answers with the tab that follows. */
+  correct: (id: string, steady: boolean, reading: TabReading, corrections: Correction[]) =>
+    request<TabAnalysis | null>(
+      `/songs/${id}/corrections?steady=${steady}&reading=${reading}`,
+      send('PUT', { corrections }),
+    ),
   strums: (id: string, steady: boolean) =>
     request<StrumAnalysis | null>(`/songs/${id}/strums?steady=${steady}`),
   stems: (id: string) => request<StemAnalysis | null>(`/songs/${id}/stems`),

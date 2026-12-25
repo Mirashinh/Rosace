@@ -9,7 +9,7 @@ const beat = (start: number, value: number, notes: [number, number][] = [], more
   value,
   dots: 0,
   triplet: false,
-  notes: notes.map(([string, fret]) => ({ string, fret, tied: false, sure: true })),
+  notes: notes.map(([string, fret]) => ({ string, fret, tied: false, sure: true, time: start })),
   ...more,
 });
 
@@ -20,6 +20,7 @@ const tab: TabAnalysis = {
       start: 0,
       end: 2,
       beats: 4,
+      edges: [0, 0.5, 1, 1.5, 2],
       content: [
         beat(0, 8, [[1, 0], [3, 12]], { dots: 1 }),
         beat(0.375, 16),
@@ -29,7 +30,14 @@ const tab: TabAnalysis = {
         beat(1, 2, [[2, 1]]),
       ],
     },
-    { number: 2, start: 2, end: 3.5, beats: 3, content: [beat(2, 2), beat(3, 4, [[4, 0]])] },
+    {
+      number: 2,
+      start: 2,
+      end: 3.5,
+      beats: 3,
+      edges: [2, 2.5, 3, 3.5],
+      content: [beat(2, 2), beat(3, 4, [[4, 0]])],
+    },
   ],
   notes: 6,
   sure: 6,
@@ -42,6 +50,8 @@ const tab: TabAnalysis = {
   has_second: false,
   reading: 'combined',
   separator: 'Demucs',
+  corrected: false,
+  corrections: [],
 };
 tab.bars[0]!.content[5]!.notes[0]!.tied = false;
 

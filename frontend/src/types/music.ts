@@ -115,6 +115,23 @@ export interface TabNote {
   sure: boolean | null;
   /** What an AI review did to it. "moved": the same pitch elsewhere on the neck. */
   review?: 'moved' | 'changed' | 'added' | null;
+  /** When it was heard, which is not exactly where it is written. */
+  time: number;
+  /** Its number in the list of corrections, if somebody corrected it. */
+  correction?: number | null;
+}
+
+/**
+ * What somebody says about one note: at this moment there is not `pitch` but `to_pitch`.
+ * Without `pitch` the note is new; without `to_pitch` there is none.
+ */
+export interface Correction {
+  time: number;
+  pitch: number | null;
+  /** Null: where it was. */
+  to_time: number | null;
+  to_pitch: number | null;
+  to_string: number | null;
 }
 
 /** One column of the tab. No notes means a rest. */
@@ -134,7 +151,15 @@ export type TabReading = 'combined' | 'guitab' | 'reviewed';
 
 export interface TabAnalysis {
   reading: TabReading;
-  bars: { number: number; start: number; end: number; beats: number; content: TabBeat[] }[];
+  bars: {
+    number: number;
+    start: number;
+    end: number;
+    beats: number;
+    /** When every beat starts, and the end of the bar. */
+    edges: number[];
+    content: TabBeat[];
+  }[];
   notes: number;
   sure: number;
   left_out: number;
@@ -148,6 +173,9 @@ export interface TabAnalysis {
   separator: string;
   /** Whether a review changed anything in this very draft. */
   has_review?: boolean;
+  /** Whether the corrections are in it. They are listed either way. */
+  corrected: boolean;
+  corrections: Correction[];
 }
 
 export interface ChatGPTStatus {
