@@ -123,8 +123,8 @@ def test_two_models_agree_or_not():
     raw.frets[round(FPS) :] = faint.frets[round(FPS) :]
     other = second((48, 0.0, 0.4), (55, 1.0, 1.4), (70, 1.5, 1.9))
     notes = {n.pitch: n.sure for n in combine(raw, other)}
-    # both; only Guitab; MuScriptor with a trace in Guitab. The last has no trace at all.
-    assert notes == {48: True, 52: False, 55: False}
+    # both; only Guitab; only MuScriptor, twice
+    assert notes == {48: True, 52: False, 55: False, 70: False}
     assert {n.sure for n in combine(raw, None)} == {None}
 
 
@@ -215,10 +215,25 @@ def test_other_instruments_are_kept_out_of_a_leaky_guitar():
     assert [n.pitch for n in combine(raw, None, clean=False)] == [48, 52]
 
 
-def test_guitab_keeps_its_strings_even_when_another_is_easier():
-    # High on the neck between open position notes: easier elsewhere, but this is what it hears
-    notes = [(0, 5, 3, 0.4), (0.5, 4, 14, 0.4), (1.0, 5, 3, 0.4)]
-    raw = heard(*notes)
-    raw.frets[round(0.5 * FPS) : round(0.9 * FPS), STRINGS.index(1), 1] = 0.6
+def test_a_chord_shape_is_kept_while_it_is_picked():
+    # A7, picked twice. Guitab leans towards the 5th fret of the low string for one A, but the
+    # same A is an open string next to the fingers that hold the chord.
+    pattern = [(0, 5, 0), (0.5, 4, 2), (1.0, 3, 0), (1.5, 2, 2)]
+    raw = heard(*[(t + 2 * bar, s, f, 0.4) for bar in (0, 1) for t, s, f in pattern])
+    span = slice(round(2.0 * FPS), round(2.4 * FPS))
+    raw.frets[span, STRINGS.index(5), 1] = 0.3
+    raw.frets[span, STRINGS.index(6), 6] = 0.6
+    raw.onsets[round(2.0 * FPS), STRINGS.index(5)] = 0
+    raw.onsets[round(2.0 * FPS), STRINGS.index(6)] = 0.9
+    raw.frets[span, STRINGS.index(6), 0] = 0.4
     bars, *_ = tab(raw)
-    assert [n for _, n in columns(bars[0])[0]] == [[(5, 3)], [(4, 14)], [(5, 3)]]
+    first, second_time = (columns(bar)[0] for bar in bars[:2])
+    assert first == second_time == [(24 * i, [(s, f)]) for i, (_, s, f) in enumerate(pattern)]
+
+
+def test_the_first_chord_may_come_just_before_the_first_beat():
+    measures = [Measure(number=1, start=1.0, end=3.0, beats=4)]
+    raw = heard((0.97, 5, 3, 0.4), (0.96, 4, 2, 0.4), (0.3, 1, 0, 0.3))
+    bars, count, _, left_out = tab(raw, None, measures, BEATS[2:7])
+    assert columns(bars[0])[0] == [(0, [(4, 2), (5, 3)])]
+    assert (count, left_out) == (2, 1)

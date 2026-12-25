@@ -3,6 +3,7 @@ import type { AudioEngine, LoopRange } from '../audio/engine';
 import { MAX_RATE, MIN_RATE } from '../audio/engine';
 import { StretchEngine } from '../audio/stretchEngine';
 import { buildClicks } from '../lib/metronome';
+import { tabNotes } from '../lib/tabNotes';
 import {
   applyPreset,
   FULL_MIX,
@@ -34,6 +35,7 @@ export const engine: AudioEngine = new StretchEngine();
 interface Preferences {
   volume: number;
   clickVolume: number;
+  tabVolume: number;
   everyOtherClick: boolean;
   followBeats: boolean;
   steadyBeats: boolean;
@@ -64,6 +66,7 @@ function readPreferences(): Preferences {
   const defaults: Preferences = {
     volume: 0.8,
     clickVolume: 0.7,
+    tabVolume: 0.7,
     everyOtherClick: false,
     followBeats: false,
     steadyBeats: true,
@@ -113,6 +116,8 @@ interface AppState extends Preferences {
   loop: LoopRange | null;
   looping: boolean;
   metronome: boolean;
+  /** Whether the written tab is played along with the recording. */
+  hearTab: boolean;
 
   start(): () => void;
   notify(text: string, tone?: Notice['tone']): void;
@@ -147,6 +152,8 @@ interface AppState extends Preferences {
   makeTab(separator?: string): Promise<void>;
   setView(view: View): void;
   setTabZoom(zoom: number): void;
+  toggleHearTab(): void;
+  setTabVolume(volume: number): void;
   setTabReading(reading: TabReading): Promise<void>;
   setChannel(name: StemName, change: Partial<Channel>): void;
   setPreset(preset: Preset): void;
@@ -284,10 +291,16 @@ export const useApp = create<AppState>()((set, get) => {
     loop: null,
     looping: false,
     metronome: false,
+    hearTab: false,
 
     start() {
       engine.setMasterGain(get().volume ** 2);
       engine.setClickGain(get().clickVolume ** 2);
+      engine.setNoteGain(get().tabVolume ** 2);
+      const stopNotes = useApp.subscribe(({ tab, hearTab }, before) => {
+        if (tab === before.tab && hearTab === before.hearTab) return;
+        engine.setNotes(hearTab && tab ? tabNotes(tab) : []);
+      });
       const stopClicks = useApp.subscribe((state, before) => {
         const { beats, metronome, everyOtherClick, followBeats } = state;
         if (
@@ -305,6 +318,7 @@ export const useApp = create<AppState>()((set, get) => {
         const {
           volume,
           clickVolume,
+          tabVolume,
           everyOtherClick,
           followBeats,
           steadyBeats,
@@ -319,6 +333,7 @@ export const useApp = create<AppState>()((set, get) => {
         const saved = JSON.stringify({
           volume,
           clickVolume,
+          tabVolume,
           everyOtherClick,
           followBeats,
           steadyBeats,
@@ -355,6 +370,7 @@ export const useApp = create<AppState>()((set, get) => {
         events.close();
         stopEngine();
         stopClicks();
+        stopNotes();
         stopSaving();
       };
     },
@@ -573,6 +589,14 @@ export const useApp = create<AppState>()((set, get) => {
     },
     setView: (view) => set({ view }),
     setTabZoom: (tabZoom) => set({ tabZoom }),
+    toggleHearTab() {
+      if (get().tab) set({ hearTab: !get().hearTab });
+      else get().notify('There is no tab to hear yet. Make one first.');
+    },
+    setTabVolume(tabVolume) {
+      engine.setNoteGain(tabVolume ** 2);
+      set({ tabVolume });
+    },
     async setTabReading(tabReading) {
       set({ tabReading });
       try {

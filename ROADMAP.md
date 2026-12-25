@@ -44,6 +44,8 @@
 - [x] Three views: Chords, Tabs, Both
 - [x] Cursor on the audio clock, click to seek, drag across bars to loop, zoom
 - [x] Guitar Pro export
+- [x] Hear the written tab, in time with the recording
+- [x] Fingering by a model of a hand, after two versions that were judged worse than Guitab
 
 ## Waiting for a real recording
 - [ ] Judge beats and chords by ear on authorized music (put files in `data/inbox/`)

@@ -235,6 +235,7 @@ function Mixer() {
           Separate the instruments to mute the guitar, or to hear it alone.
         </p>
       )}
+      <TabSound />
       <Metronome />
     </section>
   );
@@ -389,6 +390,23 @@ function BeatReading() {
       value={steady}
       onChange={(value) => void setSteadyBeats(value)}
     />
+  );
+}
+
+/** Appears once the tab can be heard, next to the other volumes. */
+function TabSound() {
+  const on = useApp((s) => s.hearTab && s.tab !== null);
+  const volume = useApp((s) => s.tabVolume);
+  const { setTabVolume } = useApp.getState();
+  if (!on) return null;
+  return (
+    <div>
+      <div className="flex items-center justify-between">
+        <h3 className="font-medium">Written tab</h3>
+        <span className="tabular text-[11px] text-faint">{Math.round(volume * 100)}</span>
+      </div>
+      <Fader aria-label="Tab volume" value={volume} onChange={setTabVolume} className="w-full" />
+    </div>
   );
 }
 

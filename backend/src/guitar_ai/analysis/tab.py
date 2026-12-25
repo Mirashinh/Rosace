@@ -3,13 +3,14 @@
 A view like the others: the stored predictions are never changed. Three steps:
 
 1. ``combine``: the notes Guitab and MuScriptor hear become one list. A note both hear is sure.
-   If the guitar was isolated cleanly, notes of one model are added too, provided MuScriptor's
-   leave at least a trace in Guitab's probabilities. Otherwise only sure notes are kept: in a
-   stem with traces of trumpets and strings, most of the others were not guitar.
+   If the guitar was isolated cleanly, notes that only one model hears are added too. Otherwise
+   only sure notes are kept: in a stem with traces of trumpets and strings, most of the others
+   were not guitar.
 2. ``quantize``: every note goes to a place in its beat, in 24ths, so both sixteenths and
    triplets are exact. The detected beats give the grid, so it follows the player.
-3. ``choose_positions``: strings and frets for the whole song by dynamic programming. Guitab's
-   own probabilities count most, then what a hand can reach and how far it must move.
+3. ``choose_positions``: strings and frets for the whole song by beam search. A hand covers four
+   frets, moves as little as possible and plays a pitch where it just played it. Guitab's
+   probabilities decide where that leaves a choice.
 
 The costs are choices, not calibrated values.
 """
@@ -26,7 +27,6 @@ from ..models.guitab.vendor.notes import OPEN_PITCH, STRINGS, extract_notes
 from ..schemas import Measure, TabBar, TabBeat, TabNote
 
 STRUCK = 0.45  # how sure Guitab must be of an attack; the model's own setting
-TRACE = 0.2  # what Guitab must at least see of a note that only MuScriptor hears
 STANDARD = OPEN_PITCH
 DROP_D = {**OPEN_PITCH, 6: OPEN_PITCH[6] - 2}
 LOW_NOTES = 5  # this many below the low E, and one note in a hundred, mean Drop D
@@ -43,10 +43,17 @@ CRUSHED = 6.0  # two notes clearly apart that would land on one place
 APART = 0.06
 FASTEST = 0.09  # seconds between places; finer ones would split a strum into separate notes
 
-OVERRULE = 4.0  # to move a note away from the string where Guitab hears it
 HIGHEST_FRET = 19
-REACH = 4  # frets a hand spans comfortably
-LONGEST_REACH = 6
+HAND = 3  # frets a hand covers above its index finger without moving
+LONGEST_REACH = 5
+TRUST = 0.5  # weight of Guitab's probabilities; it knows pitches better than strings
+MOVE = 0.5  # per fret the hand travels
+STRETCH = 1.5  # per fret beyond what a hand covers
+CHANGE = 1.5  # to play a pitch elsewhere than a moment ago
+MEMORY = 6.0  # seconds that "a moment ago" lasts
+LEAP = 1.5  # to jump along one string while picking, which also silences it
+PICKING = 0.6  # seconds between notes of a picked chord
+BEAM = 24  # fingerings kept at every step
 
 
 @dataclass(frozen=True)
@@ -143,7 +150,7 @@ def combine(
         replace(note, sure=False)
         for notes in by_pitch.values()
         for note in notes
-        if note.pitch >= STANDARD[6] and max(_seen(tab, note, tuning).values(), default=0) >= TRACE
+        if note.pitch >= STANDARD[6]
     ]
 
     return _without_echoes(shared + sorted(alone, key=lambda n: n.onset))
@@ -205,6 +212,12 @@ def quantize(
     notes: list[Heard], measures: list[Measure], beats: np.ndarray
 ) -> tuple[list[Group], int]:
     """Groups in time order, and how many notes lie outside every bar."""
+    if measures:  # a song often starts a moment before its first detected beat
+        first = measures[0]
+        early = first.start - (first.end - first.start) / first.beats / 2
+        notes = [
+            replace(n, onset=first.start) if early <= n.onset < first.start else n for n in notes
+        ]
     spans = []  # every beat with notes: bar, beat, its notes, start, end
     for index, measure in enumerate(measures):
         for beat, (start, end) in enumerate(itertools.pairwise(_beat_edges(measure, beats))):
@@ -233,17 +246,18 @@ def quantize(
 # -- 3. where on the neck ----------------------------------------------------
 
 
+Shape = tuple[tuple[int, int], ...]  # (string, fret) of every note
+
+
 def _evidence(tab: RawTab, note: Heard, tuning: dict[int, int]) -> dict[tuple[int, int], float]:
-    """Every position of this pitch and what it costs. Guitab's own choice is hard to overrule."""
+    """Every position of this pitch and what it costs by itself."""
     return {
-        (string, fret): -float(np.log(max(seen, 0.02)))
-        + 0.04 * fret
-        + (OVERRULE if note.string not in (None, string) else 0)
+        (string, fret): -TRUST * float(np.log(max(seen, 0.02))) + 0.03 * fret
         for (string, fret), seen in _seen(tab, note, tuning).items()
     }
 
 
-def _shapes(options: list[dict[tuple[int, int], float]]) -> list[tuple[float, tuple]]:
+def _shapes(options: list[dict[tuple[int, int], float]]) -> list[tuple[float, Shape]]:
     """Ways to hold these notes at once, best first, with what each costs by itself."""
     found = []
     for shape in itertools.product(*options):
@@ -254,19 +268,55 @@ def _shapes(options: list[dict[tuple[int, int], float]]) -> list[tuple[float, tu
         if span > LONGEST_REACH:
             continue
         cost = sum(option[place] for option, place in zip(options, shape, strict=True))
-        found.append((cost + 1.5 * max(span - REACH, 0) + 0.1 * span, shape))
-    return sorted(found)[:30]
+        found.append((cost + STRETCH * max(span - HAND, 0), shape))
+    return sorted(found)[:16]
 
 
-def _hand(shape: tuple) -> float | None:
+def _reach(shape: Shape, hand: float | None) -> float | None:
+    """Where the index finger goes to play a shape, moving as little as possible."""
     fretted = [fret for _, fret in shape if fret]
-    return min(fretted) if fretted else None  # open strings leave the hand where it is
+    if not fretted:
+        return hand  # open strings leave the hand where it is
+    if hand is None:
+        return float(min(fretted))
+    return min(max(hand, max(fretted) - HAND, 1), min(fretted))
+
+
+@dataclass(frozen=True)
+class _Path:
+    """One way to play the song up to some moment."""
+
+    cost: float
+    hand: float | None  # None until something is fretted
+    recent: dict[int, tuple[int, float]]  # pitch -> string and time it was last played
+    shape: Shape
+    time: float
+    before: _Path | None
+
+
+def _extend(path: _Path, cost: float, shape: Shape, group: Group) -> _Path:
+    now = group.notes[0].onset
+    hand = _reach(shape, path.hand)
+    cost += path.cost
+    if hand is not None and path.hand is not None:
+        cost += MOVE * abs(hand - path.hand)
+    if now - path.time < PICKING:
+        frets = dict(path.shape)
+        cost += LEAP * sum(abs(fret - frets.get(string, fret)) > HAND for string, fret in shape)
+    recent = dict(path.recent)
+    for note, (string, _) in zip(group.notes, shape, strict=True):
+        last = recent.get(note.pitch)
+        if last and last[0] != string:
+            cost += CHANGE * max(1 - (now - last[1]) / MEMORY, 0)
+        recent[note.pitch] = (string, now)
+    return _Path(cost, hand, recent, shape, now, path)
 
 
 def choose_positions(groups: list[Group], tab: RawTab, tuning: dict[int, int] = STANDARD) -> int:
     """Fill in ``positions``. Returns how many notes no hand could play."""
     dropped = 0
-    steps = []
+    paths = [_Path(0.0, None, {}, (), -np.inf, None)]
+    played = []
     for group in groups:
         evidence = {id(n): _evidence(tab, n, tuning) for n in group.notes}
         playable = [n for n in group.notes if evidence[id(n)]]
@@ -277,32 +327,20 @@ def choose_positions(groups: list[Group], tab: RawTab, tuning: dict[int, int] = 
             playable.pop()
         dropped += len(group.notes) - len(playable)
         group.notes = playable
-        if playable:
-            steps.append((group, shapes))
-    if not steps:
-        return dropped
+        if not playable:
+            continue
+        played.append(group)
+        grown = [_extend(path, cost, shape, group) for path in paths for cost, shape in shapes]
+        # Ways that ended up the same for now differ only in their past: keep the cheapest.
+        best: dict[tuple, _Path] = {}
+        for path in sorted(grown, key=lambda p: p.cost):
+            best.setdefault((path.shape, path.hand), path)
+        paths = list(best.values())[:BEAM]
 
-    # Viterbi: each state is a shape together with where it leaves the hand.
-    states = [(cost, _hand(shape), None) for cost, shape in steps[0][1]]
-    history = [states]
-    for _, shapes in steps[1:]:
-        states = []
-        for cost, shape in shapes:
-            hand = _hand(shape)
-
-            def reach(j: int, hand=hand) -> float:
-                before, at, _ = history[-1][j]
-                return before + (0.12 * abs(hand - at) if hand is not None and at else 0.0)
-
-            j = min(range(len(history[-1])), key=reach)
-            at = hand if hand is not None else history[-1][j][1]
-            states.append((cost + reach(j), at, j))
-        history.append(states)
-
-    k = min(range(len(states)), key=lambda i: states[i][0])
-    for (group, shapes), row in zip(reversed(steps), reversed(history), strict=True):
-        group.positions = list(shapes[k][1])
-        k = row[k][2]
+    path: _Path | None = min(paths, key=lambda p: p.cost)
+    for group in reversed(played):
+        group.positions = list(path.shape)
+        path = path.before
     return dropped
 
 

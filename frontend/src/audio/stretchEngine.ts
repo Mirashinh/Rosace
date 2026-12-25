@@ -1,8 +1,8 @@
 import SignalsmithStretch, { type StretchNode } from 'signalsmith-stretch';
-import { ClickTrack } from './clickTrack';
 import { PlaybackClock, type Segment } from './clock';
-import type { AudioEngine, AudioSource, Click, EngineState, LoopRange } from './engine';
+import type { AudioEngine, AudioSource, Click, EngineState, LoopRange, Note } from './engine';
 import { MAX_RATE, MIN_RATE } from './engine';
+import { ClickTrack, NoteTrack } from './overlay';
 
 /** Smooths gain changes so they never click. */
 const GAIN_RAMP = 0.015;
@@ -51,9 +51,12 @@ export class StretchEngine implements AudioEngine {
   private graph: Graph | null = null;
   private clock = new PlaybackClock();
   private masterGain = 1;
-  private clickTrack: ClickTrack | null = null;
+  /** Sounds added to the recording. They exist as long as the audio context. */
+  private overlays: { clicks: ClickTrack; notes: NoteTrack } | null = null;
   private clicks: Click[] = [];
+  private notes: Note[] = [];
   private clickGain = 1;
+  private noteGain = 1;
   private listeners = new Set<(state: EngineState) => void>();
   private endTimer: number | undefined;
   private suspendTimer: number | undefined;
@@ -119,10 +122,15 @@ export class StretchEngine implements AudioEngine {
   /** Decode sources and prepare one stretch node for all of them. */
   private async build(sources: AudioSource[], signal?: AbortSignal): Promise<Graph> {
     const context = (this.context ??= new AudioContext({ latencyHint: 'interactive' }));
-    if (!this.clickTrack) {
-      this.clickTrack = new ClickTrack(context);
-      this.clickTrack.setGain(this.clickGain);
-      this.clickTrack.setClicks(this.clicks);
+    if (!this.overlays) {
+      const { clicks, notes } = (this.overlays = {
+        clicks: new ClickTrack(context),
+        notes: new NoteTrack(context),
+      });
+      clicks.setGain(this.clickGain);
+      clicks.setItems(this.clicks);
+      notes.setGain(this.noteGain);
+      notes.setItems(this.notes);
     }
     const buffers = await Promise.all(
       sources.map(async ({ url }) => {
@@ -190,7 +198,7 @@ export class StretchEngine implements AudioEngine {
     this.update({ playing: true });
     window.clearInterval(this.endTimer);
     this.endTimer = window.setInterval(() => {
-      this.clickTrack?.plan(this.clock);
+      this.planOverlays();
       this.stopAtEnd();
     }, 50);
   }
@@ -242,13 +250,34 @@ export class StretchEngine implements AudioEngine {
 
   setClicks(clicks: Click[]): void {
     this.clicks = clicks;
-    this.clickTrack?.setClicks(clicks);
-    if (this.current.playing) this.clickTrack?.plan(this.clock);
+    this.overlays?.clicks.setItems(clicks);
+    if (this.current.playing) this.planOverlays();
   }
 
   setClickGain(gain: number): void {
     this.clickGain = gain;
-    this.clickTrack?.setGain(gain);
+    this.overlays?.clicks.setGain(gain);
+  }
+
+  setNotes(notes: Note[]): void {
+    this.notes = notes;
+    this.overlays?.notes.setItems(notes);
+    if (this.current.playing) this.planOverlays();
+  }
+
+  setNoteGain(gain: number): void {
+    this.noteGain = gain;
+    this.overlays?.notes.setGain(gain);
+  }
+
+  private planOverlays(): void {
+    this.overlays?.clicks.plan(this.clock);
+    this.overlays?.notes.plan(this.clock);
+  }
+
+  private withdrawOverlays(from: number): void {
+    this.overlays?.clicks.withdraw(from);
+    this.overlays?.notes.withdraw(from);
   }
 
   position(): number {
@@ -267,8 +296,8 @@ export class StretchEngine implements AudioEngine {
   private apply(change: Partial<Omit<Segment, 'at'>>) {
     const segment = this.clock.schedule(this.now() + this.lead(), change);
     if (this.graph) void sendSegment(this.graph.node, segment);
-    this.clickTrack?.withdraw(segment.at);
-    if (segment.playing) this.clickTrack?.plan(this.clock);
+    this.withdrawOverlays(segment.at);
+    if (segment.playing) this.planOverlays();
   }
 
   private lead(): number {
@@ -287,7 +316,7 @@ export class StretchEngine implements AudioEngine {
   private teardownGraph() {
     window.clearInterval(this.endTimer);
     window.clearTimeout(this.suspendTimer);
-    this.clickTrack?.withdraw(0);
+    this.withdrawOverlays(0);
     if (this.graph) discard(this.graph);
     this.graph = null;
   }
@@ -296,7 +325,7 @@ export class StretchEngine implements AudioEngine {
     this.teardownGraph();
     void this.context?.close();
     this.context = null;
-    this.clickTrack = null;
+    this.overlays = null;
     this.listeners.clear();
   }
 }

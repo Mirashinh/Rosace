@@ -130,14 +130,13 @@ mixer dims it, and rests are not read from such a guitar. The limit is a choice,
 three songs: present instruments were at most 21 dB below, absent ones at least 32 dB.
 
 ### 23. Two models write one tab
-Measured on a known guitar ([benchmarks](benchmarks.md)): Guitab alone found 85% of the notes, both
-together 92 to 97%. A note both hear is almost always right, so the others are drawn paler. A note
-only MuScriptor hears must leave a trace in Guitab's probabilities (0.2).
+Measured on a known guitar ([benchmarks](benchmarks.md)): together they find more of the notes than
+either alone. A note both hear is almost always right, so the others are drawn paler.
 
-That only works for a clean guitar. With Demucs, on a song with trumpets and strings, the owner
-found the combination worse than Guitab, and it was: 39% of the notes after the first minute fitted
-the clean separation, against 45% for Guitab. So from a Demucs guitar only notes that both models
-hear are kept (62%). "Guitab only" always shows what Guitab hears by itself, for comparison.
+From a cleanly isolated guitar, notes of one model are added too: leaving them out had removed a
+whole chord. From a Demucs guitar only notes that both hear are kept. There, on a song with trumpets
+and strings, adding the others gave 39% notes that fitted, against 45% for Guitab alone and 62% now.
+"Guitab only" shows what Guitab hears by itself, for comparison.
 
 ### 24. BS-RoFormer SW is offered, not the default
 It gives a much cleaner guitar and clearly better tabs. But its licence is unknown, the original
@@ -151,11 +150,14 @@ more. Triplets are only used if at least a tenth of the beats want them; otherwi
 in the timing. Only a silence of a whole beat becomes a rest. Places closer than 90 ms are not used, because they split a strum into separate notes. The
 grid comes from the detected beats, so it follows the player and also inherits beat mistakes.
 
-### 26. Positions by dynamic programming
-For each chord all fingerings a hand can hold are scored: Guitab's probability of each position
-first, then the stretch and the movement from the chord before. Moving a note away
-from the string where Guitab hears it is made very expensive: nothing shows that our choice is
-better. MuScriptor's notes get their strings this way. What no hand can play is left out and counted, never silently changed.
+### 26. Positions come from a model of a hand
+Guitab knows pitches better than strings: within one picked A7 it played the same A on two strings.
+So its probabilities count, but a beam search over the whole song also asks what a hand would do. It
+covers four frets, moves as little as possible, plays a pitch where it just played it, and does not
+leap along one string while picking a chord. What no hand can play is left out and counted.
+
+An earlier version moved too many notes, and the next one trusted Guitab's strings blindly. Both
+were judged worse by the owner. The weights are choices, set by looking at one song.
 
 ### 27. Drop D is recognised, other tunings are not
 Guitab only knows standard tuning. If MuScriptor hears enough notes just below the low E, the sixth
@@ -164,3 +166,8 @@ string is taken as D and its frets are shifted. Found on a real recording with 5
 ### 28. alphaTab draws, and exports to Guitar Pro
 It reads its own text format, so none of its types reach the rest of the app. Its player is off. It
 is MPL-2.0, its music font Bravura is OFL, and it loads only when a tab is shown (1.3 MB).
+
+### 29. The written tab can be heard
+The first tabs were checked with numbers and looked fine, while the owner preferred the raw notes in
+a listening file. A tab that cannot be heard cannot be judged. `NoteTrack` plays exactly what is on
+the page with a plucked string sound, planned on the audio clock like the metronome.

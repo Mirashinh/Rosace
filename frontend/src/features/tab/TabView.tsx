@@ -1,5 +1,5 @@
 import type { AlphaTabApi, Settings } from '@coderline/alphatab';
-import { Download, Minus, Plus } from 'lucide-react';
+import { Download, Ear, Minus, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useActiveIndex, useFrame } from '../../audio/usePosition';
 import { toAlphaTex } from '../../lib/alphatex';
@@ -28,7 +28,8 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
   const zoom = useApp((s) => s.tabZoom);
   const song = useApp((s) => s.song);
   const loop = useApp((s) => (s.looping ? s.loop : null));
-  const { setTabZoom, notify } = useApp.getState();
+  const hearTab = useApp((s) => s.hearTab);
+  const { setTabZoom, toggleHearTab, notify } = useApp.getState();
   const host = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
@@ -176,6 +177,9 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
       <div className="flex h-9 shrink-0 items-center justify-between gap-3 px-5 text-[12px] text-muted">
         <Legend tab={tab} />
         <div className="flex items-center gap-0.5">
+          <IconButton label="Hear the tab" shortcut="T" active={hearTab} onClick={toggleHearTab}>
+            <Ear size={14} />
+          </IconButton>
           <IconButton label="Smaller tab" disabled={zoom <= ZOOMS[0]!} onClick={() => step(-1)}>
             <Minus size={14} />
           </IconButton>

@@ -267,3 +267,17 @@ keeps, and 20 in "Guitab only"), and wrote accidental triplets and short rests.
 
 The known-guitar test did not show this, because its band has no instrument that sounds like a
 guitar: there the first combination scored better (F1 0.83 against 0.80).
+
+## From notes to tab
+
+"Risk It All" with BS-RoFormer SW. The notes of the listening file the owner liked, against the tab.
+
+| | Tab before | Tab now |
+|---|---|---|
+| Notes of the listening file missing from the tab | 50 of 676 | 35 of 676, 27 of them shorter than 60 ms |
+| Moved in time to fit the grid, median | 20 ms | 20 ms |
+| Leaps of the hand over 4 frets | 29 | 10 (Guitab's own strings: 33) |
+
+Missing before: the first chord of the song, struck 10 ms before the first detected beat, and an A7
+that only MuScriptor heard. The written tab played by the app: on time within 1 ms at 15 checked
+moments at 100% and 50% speed, all pitches right.

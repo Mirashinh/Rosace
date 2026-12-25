@@ -65,7 +65,7 @@ a tab queues whatever is missing, in order. `tab.py` takes milliseconds, so a be
 every existing tab without running a model again.
 
 alphaTab reports where it drew each column. `TabView` moves its own cursor there from the audio
-clock, like everything else that moves.
+clock, like everything else that moves. `audio/overlay.ts` can play the written notes on that clock.
 
 ## Raw versus interpreted
 

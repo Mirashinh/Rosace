@@ -22,6 +22,14 @@ export interface Click {
   accent: boolean;
 }
 
+/** A note of the tab, at a position in the recording. */
+export interface Note {
+  time: number;
+  duration: number;
+  /** MIDI pitch. */
+  pitch: number;
+}
+
 export type EngineStatus = 'empty' | 'loading' | 'ready' | 'error';
 
 export interface EngineState {
@@ -51,6 +59,9 @@ export interface AudioEngine {
   setClicks(clicks: Click[]): void;
   /** Independent of the master gain, so the click can play alone. */
   setClickGain(gain: number): void;
+  /** Notes that sound with the recording, in time order. Empty means none. */
+  setNotes(notes: Note[]): void;
+  setNoteGain(gain: number): void;
   /** Position in the recording that is audible right now, in seconds. */
   position(): number;
   subscribe(listener: (state: EngineState) => void): () => void;
