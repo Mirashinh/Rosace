@@ -1,18 +1,19 @@
 # Architecture
 
 ```
- Browser (React)                          Python (FastAPI, one process)
- ┌───────────────────────────┐            ┌──────────────────────────────────┐
- │ features/  what you see   │   /api     │ api.py       thin routes         │
- │ services/store.ts  state  │ ─────────► │ library.py   import, songs       │
- │ audio/engine.ts interface │ ◄───────── │ analysis/jobs.py    queue        │
- │   └ stretchEngine.ts      │ SSE events │ analysis/store.py   cache        │
- └───────────────────────────┘            └───────┬──────────────────────────┘
-                                                  │ starts, one at a time
-                                          ┌───────▼──────────────────────────┐
-                                          │ analysis/worker.py  subprocess   │
-                                          │   └ models/<adapter>.py          │
-                                          └──────────────────────────────────┘
+ Browser (React)                              Python (FastAPI, one process)
+ ┌────────────────────────────────┐           ┌──────────────────────────────────┐
+ │ features/   the screens        │   /api    │ api/         thin routes         │
+ │ store/      state, by role     │ ────────► │ library.py   import, songs       │
+ │ music/      pure, tested logic │ ◄──────── │ analysis/    queue, cache        │
+ │ audio/engine.ts   interface    │ SSE events│ music/ tab/  pure functions      │
+ │   └ stretchEngine.ts           │           │ review/      optional AI review  │
+ └────────────────────────────────┘           └───────┬──────────────────────────┘
+                                                      │ starts, one at a time
+                                              ┌───────▼──────────────────────────┐
+                                              │ analysis/worker.py  subprocess   │
+                                              │   └ models/<adapter>.py          │
+                                              └──────────────────────────────────┘
 ```
 
 ## What happens to a song
@@ -39,7 +40,7 @@ One animation loop reads it once per frame and updates everything that moves.
 The stretch algorithm works on 120 ms blocks, so changes are scheduled slightly ahead and
 the display waits for the moment they become audible.
 
-A video follows the same clock. It is silent, and `lib/video.ts` compares it with the audio
+A video follows the same clock. It is silent, and `music/video.ts` compares it with the audio
 position on every frame: it speeds up or slows down slightly to close a small gap and jumps
 over a large one. The sound never waits for the picture.
 
@@ -48,7 +49,7 @@ over a large one. The sound never waits for the picture.
 The six stems use about 140 MB of memory per minute, so a song opens with the original
 recording. The first touch of the mixer calls `engine.replace()`: the stems load in the
 background, start at the same moment on a new stretch node, and a 40 ms crossfade hides the
-change. All twelve channels go through that one node. `lib/mixer.ts` turns mute, solo and volume
+change. All twelve channels go through that one node. `music/mixer.ts` turns mute, solo and volume
 into one gain per stem.
 
 ## From sound to tab
@@ -57,7 +58,7 @@ into one gain per stem.
 recording ─ separator ─► guitar stem ─┬─ Guitab ────► probabilities per string and fret
                                       ├─ MuScriptor ► notes without strings
                                       └─ Klangio ───► scores for down and up strokes
-beats ────────────────────────────────┬─ analysis/tab.py: combine → place on beats → choose positions
+beats ────────────────────────────────┬─ tab/: combine → place on beats → choose positions
                                       └► TabAnalysis (JSON) → alphaTex → alphaTab draws it
 ```
 
@@ -96,7 +97,7 @@ between. The event stream carries named events for the review and the account.
 | six stems, as the model returned them | "rest": the recording minus the five named stems |
 | string and fret probabilities; MuScriptor's notes | the tab: which notes, rhythm, positions, tuning |
 | scores for down and up strokes, every 10 ms | strokes, and the passages that are strummed |
-| 170 chord scores per 93 ms frame | chords at each level (Standard, Simple, Beginner) |
+| 170 chord scores per 93 ms frame | chords at each level (Simple, Beginner) |
 
 The chord *grid* also places each chord on its nearest beat, as written charts do. The
 timeline and the active chord keep the detected times.
@@ -104,13 +105,13 @@ timeline and the active chord keep the detected times.
 ## Extending
 
 - **New model:** one adapter and one `ModelSpec`. See "Adding a model" in `CLAUDE.md`.
-- **New audio engine:** implement `AudioEngine`, change one line in `services/store.ts`.
+- **New audio engine:** implement `AudioEngine`, change one line in `store/engine.ts`.
 
 ## Study in this order
 
 1. `frontend/src/audio/clock.ts`: small, and the heart of synchronization
 2. `backend/src/rosace/models/base.py`: the adapter contract
 3. `backend/src/rosace/models/chordmini/__init__.py`: a full inference pipeline
-4. `backend/src/rosace/analysis/chords.py`: post-processing as a pure function
+4. `backend/src/rosace/music/chords.py`: post-processing as a pure function
 5. `backend/src/rosace/analysis/store.py`: content-addressed caching
 6. `backend/src/rosace/analysis/jobs.py` and `worker.py`: process isolation

@@ -453,7 +453,7 @@ mixes. GuitarSet is one acoustic guitar. Demucs learned from MUSDB18's training 
 training and validation bands is probably better than on an unknown song.
 
 ## Recognising GuitarSet (2026-12-25)
-`analysis/originals.py`, on copies as 96 kbit/s MP3, a third of them without their first 0.4 or 1.3 seconds.
+`tab/originals.py`, on copies as 96 kbit/s MP3, a third of them without their first 0.4 or 1.3 seconds.
 
 | | Result |
 |---|---|

@@ -1,10 +1,10 @@
 # Rosace
 
-Practice guitar with your own recordings. Import a song, slow it down without changing its
-pitch, loop the hard parts, and follow beats, bars and chords detected by AI on your Mac.
+Add a song and see its chords. Rosace shows which chord to play now and which one comes next, in time with
+the music. Slow a song down, loop the hard part, take the guitar out and play it yourself.
 
-Everything runs locally. Recordings are never uploaded. The internet is used only to download
-models once, when you paste a YouTube link, and for the optional [AI review](#ai-review-of-a-tab).
+Everything runs on your Mac. Recordings are never uploaded. The internet is used only to download models once,
+when you paste a YouTube link, and for the optional [AI review](#ai-review-of-a-tab).
 
 ## Start
 
@@ -24,39 +24,34 @@ models; after that, everything except YouTube links works offline.
 
 ## Use
 
-- Import with the button, or drop MP3, WAV, FLAC, M4A or MP4 files on the window.
-- Or paste a YouTube link. The video is downloaded once (up to 720p, 30 minutes) and then works
-  offline. Only import videos you have the right to use: downloading is generally against
+- **Add a song**: a file (MP3, WAV, FLAC, M4A, MP4), dropped on the window or chosen, or a YouTube link. The
+  chords appear by themselves. Only add songs you have the right to use: downloading is generally against
   YouTube's terms, and copyright still applies.
-- A video plays in time with the sound, chords and bars, also when slowed down or looped.
-  Click it to play or pause; **V** makes it larger.
-- Press **Analyze recording** to find beats, bars and chords.
-- Drag across the waveform or across bars to loop them. Drag the ruler to scrub.
-- Press **Separate** to split a recording into guitar, vocals, bass, drums, piano and the rest.
-  Then hear the guitar alone, or play along without it. All guitars stay together: lead and
-  rhythm are not separated. Traces of other instruments remain, most of all in the piano.
-- **Tuning** and **capo** can be set for each song in the panel on the right, and the tab, the
-  chord shapes and the Guitar Pro file follow at once. Automatic only tells standard and Drop D apart.
-- **Strumming** finds down and up strokes (135 MB download, about 20 s per song). They appear in the
-  chord grid and above the tab, only where the guitar is strummed rather than picked. A dot means that
-  the direction is unclear. Check them by ear: the model partly guesses directions from the rhythm.
-- **Tabs** shows strings and frets, **Both** shows them under the chord grid. Press **Make a better
-  tab** (about half the song's length) or **Make a quick tab**. Click a note to go there, drag across
-  bars to loop, and save the result for Guitar Pro. A tab is a first draft to correct by ear. Paler
-  notes are less certain. **T** plays the written tab with the song, or alone if you mute the song
-  with **M**, and **Guitab only** shows the tab without the second opinion.
-- An arrow beside a chord means that it is strummed, and points the way the hand crosses the strings: up on the
-  page is from the low strings to the high ones. Only strums slow enough to measure have one.
-- **Correct notes** with the pencil above the tab, or **E**. Click a note or a free place on a string and
-  type its fret. Arrows move the selection; with ⌥ they move the note. ⌫ removes, ⌘Z undoes. Corrected
-  notes are blue. They are saved as you go, and stay when you change the tuning or make a new tab.
-- If a recording comes from [GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0), the app recognises it
-  and shows its **Original** tab, apart from the **Generated** one. GuitarSet has 360 short improvised clips
-  and no known songs.
-- Settings lists all keyboard shortcuts.
+- **Simple** shows the chords as people play them, **Beginner** only major and minor ones. With a **capo**, the
+  diagrams show the shapes to play.
+- Drag across bars or the waveform to loop them. Click to go somewhere. A video plays in time with the sound.
+- The button at the top right opens **sound and guitar**: hear everyone, only the guitar, or everyone but the
+  guitar; metronome; tuning. All guitars stay together: lead and rhythm are not separated.
+- **Tab** writes the guitar part note by note, when you ask for it. It is a first draft: some notes will be
+  missing or wrong, and pale ones are less certain. An arrow marks a chord that is strummed. It can be saved
+  for Guitar Pro.
+- **Edit** corrects a tab. Click a place, then the fret on the neck, and hear it. Drag a note to move it, copy a
+  bar over another, undo everything. Your changes stay when you change the tuning or make a new tab.
+- **Advanced**, folded away in the same panel, shows which models listened and offers others, other readings of
+  the beats, strumming, and the AI review.
+- Recordings from [GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0) show their original tab.
 
-Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. The
-**Simple** and **Beginner** levels show fewer, easier chords.
+Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions.
+
+## Give it to a friend
+
+```bash
+./scripts/package.sh
+```
+
+This makes `build/Rosace.zip` (3 MB). It contains the app and nothing of yours. Your friend needs a Mac with an
+Apple chip and Homebrew, and starts it with a double-click. For private use: several models may not be used
+commercially, and some are not included at all (see [models](docs/model_registry.md)).
 
 ## Where things are
 

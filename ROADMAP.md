@@ -61,6 +61,13 @@
 - [x] First sign-in and first review with a real account
 - [ ] Find out whether it improves tabs, by ear and on a guitar whose notes are known
 
+### 1.0: a product to give to friends
+- [x] Chords appear by themselves; tab, sound and models on demand
+- [x] New name, new interface in light and dark, tab editor with a neck
+- [x] Code sorted by role; a package with a launcher
+- [ ] iPhone app
+- [ ] Somebody who has never seen it uses it, while we watch
+
 ## Waiting for a real recording
 - [ ] Compare the listening files "Tab test - current" and "Tab test - new" (with GAPS)
 - [ ] Judge beats and chords by ear on authorized music (put files in `data/inbox/`)

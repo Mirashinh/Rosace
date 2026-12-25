@@ -1,14 +1,17 @@
 # Rosace
 
-Local-first AI app for learning guitar from your own recordings. Personal,
-non-commercial project by a Data Science & AI student who also wants to
-understand the engineering: explain significant decisions in plain language.
+Add a song, see its chords: a local-first app for guitarists, made to be given to friends. Personal,
+non-commercial project by a Data Science & AI student who also wants to understand the engineering:
+explain significant decisions in plain language. It was called GuitarAI until version 1.0.
+
+**Chords are what the app is for.** They appear without a question. The tab is an option behind its own
+tab, models and other readings are folded away under "Advanced". Choose for the user; do not add a setting
+where a good default will do.
 
 Full specification: [PROJECT_SPEC.md](PROJECT_SPEC.md). Read the relevant section
 when needed; do not load all of it every session. Progress: [ROADMAP.md](ROADMAP.md).
 
-**Current state:** Milestones 0-5 done (player, video, beats, chords, stems, tabs, strumming, tunings).
-Next: Milestone 6.
+**Current state:** 1.0. The iPhone app is in `ios/` (see ROADMAP.md).
 
 ## Commands
 
@@ -18,6 +21,7 @@ Next: Milestone 6.
 cd backend && uv run pytest               # add -m "not model" to skip real inference
 cd backend && uv run ruff check . && uv run ruff format .
 cd frontend && npm test && npm run typecheck
+./scripts/package.sh                      # build/Rosace.zip, to give to somebody else
 ```
 
 Environment: `ROSACE_DATA`, `ROSACE_WEIGHTS` (folders), `ROSACE_OFFLINE=1`
@@ -46,24 +50,24 @@ the real library is never touched.
   that file. Never feed a model the original file: MP3 decoders disagree about padding.
 - **Time is seconds in the canonical file** everywhere. Never frames, ticks or MIDI.
 - **Raw predictions are never modified.** Chord levels, measures and tempo are pure functions
-  over stored raw output (`analysis/chords.py`, `measures.py`, `tab.py`, `strums.py`).
+  over stored raw output (`music/chords.py`, `measures.py`, `tab.py`, `strums.py`).
 - **A tab and strums belong to one separation.** Models with `listens_to="guitar"` read the guitar stem and
   have its key as upstream; changing separator swaps or hides them (`analysis/jobs.py`).
 - **An AI review is a list of edits on one exact draft** (`review/edits.py`). It never changes the draft,
   every answer is untrusted, and what a hand cannot play is refused. A changed draft hides it.
-- **Corrections by the owner** (`analysis/corrections.py`) are seconds and pitches, never places in a draft. They
+- **Corrections by the owner** (`tab/corrections.py`) are seconds and pitches, never places in a draft. They
   come last and must survive any change of the tab. A correction never removes a note on another string.
-- **An original tab** (`analysis/originals.py`) was measured, not generated. It never mixes with a generated tab.
+- **An original tab** (`tab/originals.py`) was measured, not generated. It never mixes with a generated tab.
 - **Tuning and capo belong to the song** (SQLite). They never run a model. Frets count from the capo.
 - **Database changes need a migration** in `db.py`: existing libraries must open unchanged.
-- **alphaTab only draws.** It gets alphaTex (`lib/alphatex.ts`); its player stays disabled.
+- **alphaTab only draws.** It gets alphaTex (`music/alphatex.ts`); its player stays disabled.
 - **Models run in a subprocess**, one at a time (`analysis/worker.py`).
 - **Cache keys** cover audio, model, versions, checkpoint, device, config and upstream
   artifacts (`analysis/store.py`). Bump `adapter_version` when adapter output changes.
 - **The UI uses only the `AudioEngine` interface** (`frontend/src/audio/engine.ts`). Only
-  `services/store.ts` names an implementation.
+  `store/engine.ts` names an implementation.
 - **One clock:** anything that moves uses `useFrame` or `useActiveIndex`. No timers.
-- **Video is silent and follows the audio** (`lib/video.ts`). Its second 0 is the FLAC's second 0.
+- **Video is silent and follows the audio** (`music/video.ts`). Its second 0 is the FLAC's second 0.
 - Stems must play through the same stretch node as extra channels, never separate players.
   The player's "other" is the recording minus the five named stems, so a full mix is exact.
 
@@ -90,7 +94,9 @@ the real library is never touched.
 - Python: typed, ruff, 100 columns. Errors shown to people use plain words and say what to do.
 - TypeScript: strict. Zustand selectors must return stable references: never build an array
   or object inside `useApp(...)`, or React loops forever.
-- Colours and fonts come from tokens in `frontend/src/styles/index.css`. Brass means "now".
+- Colours come from tokens in `frontend/src/styles/index.css`, light and dark. Rose means "now" or "do this".
+- Frontend: `music/` is pure and tested, `store/` has one file per role, `ui/` the controls, `features/` the screens.
+- Backend: `music/` and `tab/` are pure functions, `analysis/` runs models and stores results, `api/` serves them.
 - Tests cover logic that would fail silently. Test signals live in `backend/tests/signals.py`.
 - Small local commits on `main`. Never push unless asked.
 

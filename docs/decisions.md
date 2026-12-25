@@ -287,3 +287,26 @@ like a plucked chord to these models, so it is written as a chord without an arr
 
 Finer places than sixteenths are only used where strokes are really that close. Triplets need a fifth of
 the beats: straight songs in GuitarSet stay below that. Numbers: [benchmarks](benchmarks.md).
+
+### 41. Chords first, everything else on demand
+The app had grown a control for every decision made along the way. For 1.0 it chooses: opening a song
+finds its chords, the tab is made when somebody opens "Tab" and presses one button, with the best models
+that are installed, and "Guitar" or "No guitar" separates the song by itself. The level Standard is gone,
+because Simple is what people play; the raw scores are still stored. What remains for the curious sits
+folded under "Advanced".
+
+### 42. Rosace, and one colour
+A rosace is the ornament around the sound hole of a guitar. Its petals are the logo, and they fill up while
+a song is analysed. Rose is the only accent and always means "now" or "do this". The system font, light and
+dark mode and rounded controls follow macOS. The waveform is drawn by the app itself on one canvas: WaveSurfer
+only drew it, and needed its own idea of when it was ready.
+
+### 43. A tab is written on a neck
+After looking at TuxGuitar and tab-editor: the editor shows the neck at the selected moment. A click puts a
+finger there, rings show the same pitch elsewhere, and you hear what you write. Notes move by dragging, and
+bars can be copied. All of it ends in the same list of corrections as before (decision 38).
+
+### 44. The code is sorted by what it knows
+`music/` and `tab/` know music and nothing about files or models. `analysis/` knows how to run models and
+where results are. `api/` only translates to HTTP. In the interface, `store/` has one file per role instead
+of one of 840 lines, and components never talk to the server.
