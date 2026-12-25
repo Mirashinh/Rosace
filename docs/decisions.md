@@ -109,7 +109,7 @@ generally against YouTube's terms, and it breaks when YouTube changes. The inter
 only videos you have the right to use. Nothing is downloaded unless a link is submitted.
 
 Only the 11-character video id is taken from the link, and the address is rebuilt from it, so
-playlists, other websites and local files are never opened. `GUITAR_AI_OFFLINE=1` refuses links.
+playlists, other websites and local files are never opened. `ROSACE_OFFLINE=1` refuses links.
 
 ### 20. The original Demucs, not an MLX port
 A 204 s song takes 11 s with PyTorch on MPS and 6 s with `demucs-mlx` 1.6.1, start-up included.

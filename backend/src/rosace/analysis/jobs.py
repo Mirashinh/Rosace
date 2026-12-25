@@ -22,8 +22,8 @@ from ..models.registry import DEFAULT_MODEL, MADE_FROM_GUITAR, MODELS, get_spec
 from ..schemas import AnalyzeRequest, Job, ModelRun
 from .store import AnalysisStore, cache_key
 
-log = logging.getLogger("guitar_ai.jobs")
-WORKER = [sys.executable, "-m", "guitar_ai.analysis.worker"]
+log = logging.getLogger("rosace.jobs")
+WORKER = [sys.executable, "-m", "rosace.analysis.worker"]
 
 
 class JobManager:
@@ -43,7 +43,7 @@ class JobManager:
         with self.db.connect() as db:
             db.execute(
                 "UPDATE jobs SET status = 'failed', finished_at = ?, stage = NULL, progress = NULL,"
-                " error = 'Interrupted because GuitarAI was closed. Run it again.'"
+                " error = 'Interrupted because Rosace was closed. Run it again.'"
                 " WHERE status IN ('queued', 'running')",
                 (time.time(),),
             )

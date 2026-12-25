@@ -41,7 +41,7 @@ from .errors import OFFLINE, ReviewError
 from .picture import Chart, Spectrum, listen
 from .reviewer import Picture, Question, Reviewer
 
-log = logging.getLogger("guitar_ai.review")
+log = logging.getLogger("rosace.review")
 
 REQUESTS = 2  # at most, for each passage
 FRAMES = 6  # of the video, with each request

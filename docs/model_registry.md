@@ -60,7 +60,7 @@ Its network code is included in reduced form, without `torchlibrosa` and `pytorc
 `8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331`, holds only tensors). Better on
 one real song and slightly worse on another: see [benchmarks.md](benchmarks.md).
 
-**Non-commercial weights:** Guitab, MuScriptor, probably Demucs, and BS-RoFormer SW with its unknown licence cannot be used if GuitarAI is ever sold.
+**Non-commercial weights:** Guitab, MuScriptor, probably Demucs, and BS-RoFormer SW with its unknown licence cannot be used if Rosace is ever sold.
 
 ## Future candidates, not verified
 
@@ -93,5 +93,5 @@ Basic Pitch 0.4.0 (Spotify, Apache 2.0) served as an independent referee.
 |---|---|
 | Purpose | The original tab of its 360 recordings, shown when one of them is imported |
 | Source | [Zenodo 3371780](https://zenodo.org/records/3371780), Xi et al., ISMIR 2018 |
-| Licence | CC BY 4.0: name the source, as `backend/src/guitar_ai/guitarset/README.md` does |
+| Licence | CC BY 4.0: name the source, as `backend/src/rosace/guitarset/README.md` does |
 | Contents | Notes, chords, tempo and fingerprints; no audio. Made by `scripts/build_guitarset.py` |

@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from guitar_ai.analysis.tab import TICKS, Neck, build_tab, combine
-from guitar_ai.models.base import RawNotes, RawTab
-from guitar_ai.models.guitab.vendor.notes import FPS, OPEN_PITCH, STRINGS
-from guitar_ai.schemas import Measure
+from rosace.analysis.tab import TICKS, Neck, build_tab, combine
+from rosace.models.base import RawNotes, RawTab
+from rosace.models.guitab.vendor.notes import FPS, OPEN_PITCH, STRINGS
+from rosace.schemas import Measure
 
 BEAT = 0.5
 BEATS = np.arange(17) * BEAT

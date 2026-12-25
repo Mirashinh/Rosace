@@ -8,7 +8,7 @@ export function ConfirmDelete({ song, onClose }: { song: Song; onClose: () => vo
   return (
     <Dialog title={`Delete “${song.title}”?`} onClose={onClose}>
       <p className="leading-relaxed text-muted">
-        This removes GuitarAI’s copy of the recording and its analysis, and can’t be undone.{' '}
+        This removes Rosace’s copy of the recording and its analysis, and can’t be undone.{' '}
         {song.source_url
           ? 'You can import it again from YouTube while it is available there.'
           : 'The file you imported it from stays where it is.'}

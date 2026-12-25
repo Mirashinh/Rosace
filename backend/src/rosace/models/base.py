@@ -5,7 +5,7 @@ our own types. It knows nothing about the API, the database, caching or the UI.
 Adding a model means writing one adapter and one entry in ``registry.py``.
 
 Musical interpretation (building measures, smoothing chords) deliberately lives
-elsewhere, in ``guitar_ai.analysis``. That keeps raw predictions untouched and
+elsewhere, in ``rosace.analysis``. That keeps raw predictions untouched and
 lets us change the interpretation later without running the network again.
 """
 

@@ -61,7 +61,7 @@ class Library:
         if row:
             return self.get(row["id"]), True
         if self.settings.offline:
-            raise AudioError("Downloads are turned off (GUITAR_AI_OFFLINE).")
+            raise AudioError("Downloads are turned off (ROSACE_OFFLINE).")
         with self._staging() as staging:
             video = download(url, staging, progress)
 

@@ -52,7 +52,7 @@ from .schemas import (
 )
 from .youtube import ImportCancelled, watch_url
 
-log = logging.getLogger("guitar_ai.api")
+log = logging.getLogger("rosace.api")
 
 
 class Services:

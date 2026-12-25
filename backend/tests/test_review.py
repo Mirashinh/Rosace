@@ -19,14 +19,14 @@ from fake_openai import OTHER_KEY, FakeOpenAI, said
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from guitar_ai.analysis.store import save_raw
-from guitar_ai.config import Settings
-from guitar_ai.main import create_app
-from guitar_ai.models.base import RawBeats, RawChords, RawNotes, RawStems, RawTab
-from guitar_ai.review.chatgpt import FIRST_TIME, USE_PLAN, ChatGPT
-from guitar_ai.review.picture import PARTS, Chart, listen, pitch_name
-from guitar_ai.review.reviewer import ChatGPTReviewer
-from guitar_ai.schemas import ModelRun
+from rosace.analysis.store import save_raw
+from rosace.config import Settings
+from rosace.main import create_app
+from rosace.models.base import RawBeats, RawChords, RawNotes, RawStems, RawTab
+from rosace.review.chatgpt import FIRST_TIME, USE_PLAN, ChatGPT
+from rosace.review.picture import PARTS, Chart, listen, pitch_name
+from rosace.review.reviewer import ChatGPTReviewer
+from rosace.schemas import ModelRun
 
 FPS = 22050 / 256
 SECONDS = 32.0  # 16 bars of 2 s
@@ -212,7 +212,7 @@ def test_first_sign_in_follows_the_documented_flow(lab, caplog):
     assert status["signed_in"] and status["plan_allowed"] and not status["message"]
     assert status["email"] == "player@example.com"
     [asked] = lab.openai.asked("/authorize")
-    assert asked["client_id"] == FIRST_TIME and asked["agent_name_hint"] == "GuitarAI"
+    assert asked["client_id"] == FIRST_TIME and asked["agent_name_hint"] == "Rosace"
     assert asked["ext_agent_host_id"].startswith("urn:uuid:")
     assert asked["code_challenge_method"] == "S256" and asked["response_type"] == "code"
     assert asked["resource"] == "https://api.openai.com/v1"
@@ -673,7 +673,7 @@ def test_a_busy_service_is_asked_again_a_few_times(ready):
 
 
 def test_passages_that_keep_failing_stop_the_review(ready, monkeypatch):
-    monkeypatch.setattr("guitar_ai.review.manager.GIVE_UP", 2)
+    monkeypatch.setattr("rosace.review.manager.GIVE_UP", 2)
     ready.openai.answers = ["no", "no"]
     ready.review()
     state = ready.finished()
@@ -752,7 +752,7 @@ def test_a_picture_of_silence_is_white(tmp_path):
 
 
 def test_older_libraries_open_unchanged(tmp_path):
-    from guitar_ai import db
+    from rosace import db
 
     path = tmp_path / "old.db"
     with sqlite3.connect(path) as raw:

@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from guitar_ai.analysis.chords import build_chords, count_raw
-from guitar_ai.analysis.measures import build_beats, build_measures, build_tempo, estimate_meter
-from guitar_ai.models.base import RawChords
+from rosace.analysis.chords import build_chords, count_raw
+from rosace.analysis.measures import build_beats, build_measures, build_tempo, estimate_meter
+from rosace.models.base import RawChords
 
 LABELS = ["C:maj", "A:min", "G:7", "N"]
 

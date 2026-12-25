@@ -1,4 +1,4 @@
-/** Mirrors backend/src/guitar_ai/schemas.py. All times are in seconds. */
+/** Mirrors backend/src/rosace/schemas.py. All times are in seconds. */
 export type AnalysisKind = 'beats' | 'chords' | 'stems' | 'tab' | 'notes' | 'strums';
 export type StemName = 'guitar' | 'vocals' | 'bass' | 'drums' | 'piano' | 'other';
 /** How the guitar is tuned. "auto": standard, or Drop D if its low notes say so. */

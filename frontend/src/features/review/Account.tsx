@@ -52,7 +52,7 @@ export function Account() {
           <Button onClick={() => void signOut()}>Sign out</Button>
         </div>
         {!status.plan_allowed && (
-          <Button onClick={() => void signIn(current)}>Allow GuitarAI to use the plan</Button>
+          <Button onClick={() => void signIn(current)}>Allow Rosace to use the plan</Button>
         )}
         {message}
       </div>
@@ -63,7 +63,7 @@ export function Account() {
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-[12px] leading-snug text-muted">
-        Optional. A review uses the limits of your own ChatGPT plan; GuitarAI itself costs nothing.
+        Optional. A review uses the limits of your own ChatGPT plan; Rosace itself costs nothing.
         Your browser opens OpenAI’s page, and the sign-in is kept in the macOS Keychain.
       </p>
       <Button tone="primary" onClick={() => void signIn(known?.id ?? null)}>

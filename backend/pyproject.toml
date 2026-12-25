@@ -1,7 +1,7 @@
 [project]
-name = "guitar-ai"
+name = "rosace"
 version = "0.1.0"
-description = "GuitarAI: local-first AI guitar practice app (backend)"
+description = "Rosace: local-first AI guitar practice app (backend)"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "fastapi>=0.115",
@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.scripts]
-guitar-ai = "guitar_ai.main:main"
+rosace = "rosace.main:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
@@ -36,7 +36,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/guitar_ai"]
+packages = ["src/rosace"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -46,7 +46,7 @@ markers = ["model: runs a real neural network (needs downloaded weights)"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["src/guitar_ai/models/chordmini/vendor", "src/guitar_ai/models/guitab/vendor"]
+extend-exclude = ["src/rosace/models/chordmini/vendor", "src/rosace/models/guitab/vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

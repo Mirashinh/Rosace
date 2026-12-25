@@ -10,12 +10,12 @@ import pytest
 import signals
 import soundfile as sf
 
-from guitar_ai.analysis.strums import find_strokes, read_strums
-from guitar_ai.analysis.tab import combine
-from guitar_ai.config import PROJECT_ROOT
-from guitar_ai.models.registry import DEFAULT_MODEL, MODELS, create_adapter
-from guitar_ai.models.weights import is_installed
-from guitar_ai.schemas import Measure
+from rosace.analysis.strums import find_strokes, read_strums
+from rosace.analysis.tab import combine
+from rosace.config import PROJECT_ROOT
+from rosace.models.registry import DEFAULT_MODEL, MODELS, create_adapter
+from rosace.models.weights import is_installed
+from rosace.schemas import Measure
 
 pytestmark = pytest.mark.model
 

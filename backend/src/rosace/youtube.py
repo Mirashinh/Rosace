@@ -136,5 +136,5 @@ def _explain(error: str) -> str:
             return meaning
     return (
         "YouTube did not provide this video. It may have changed how it works: update with "
-        "'uv lock --project backend --upgrade-package yt-dlp', then restart GuitarAI."
+        "'uv lock --project backend --upgrade-package yt-dlp', then restart Rosace."
     )

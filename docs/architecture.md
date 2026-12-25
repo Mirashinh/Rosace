@@ -109,8 +109,8 @@ timeline and the active chord keep the detected times.
 ## Study in this order
 
 1. `frontend/src/audio/clock.ts`: small, and the heart of synchronization
-2. `backend/src/guitar_ai/models/base.py`: the adapter contract
-3. `backend/src/guitar_ai/models/chordmini/__init__.py`: a full inference pipeline
-4. `backend/src/guitar_ai/analysis/chords.py`: post-processing as a pure function
-5. `backend/src/guitar_ai/analysis/store.py`: content-addressed caching
-6. `backend/src/guitar_ai/analysis/jobs.py` and `worker.py`: process isolation
+2. `backend/src/rosace/models/base.py`: the adapter contract
+3. `backend/src/rosace/models/chordmini/__init__.py`: a full inference pipeline
+4. `backend/src/rosace/analysis/chords.py`: post-processing as a pure function
+5. `backend/src/rosace/analysis/store.py`: content-addressed caching
+6. `backend/src/rosace/analysis/jobs.py` and `worker.py`: process isolation

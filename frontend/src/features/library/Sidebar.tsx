@@ -21,7 +21,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
     <aside className="flex min-h-0 flex-col border-r border-line bg-surface">
       <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
         <img src="/icon.svg" alt="" className="size-[22px]" />
-        <h1 className="text-[15px] font-semibold tracking-[-0.01em]">GuitarAI</h1>
+        <h1 className="text-[15px] font-semibold tracking-[-0.01em]">Rosace</h1>
       </div>
       <div className="px-3 pb-4">
         <ImportButton tone="quiet" className="w-full" />

@@ -7,8 +7,8 @@ import pytest
 import signals
 from fastapi.testclient import TestClient
 
-from guitar_ai.config import PROJECT_ROOT, Settings
-from guitar_ai.main import create_app
+from rosace.config import PROJECT_ROOT, Settings
+from rosace.main import create_app
 
 
 @pytest.fixture

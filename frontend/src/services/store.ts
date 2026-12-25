@@ -68,7 +68,7 @@ export interface Importing {
   cancel?: () => void;
 }
 
-const PREFERENCES_KEY = 'guitar-ai';
+const PREFERENCES_KEY = 'rosace';
 
 function readPreferences(): Preferences {
   const defaults: Preferences = {

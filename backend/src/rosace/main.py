@@ -52,7 +52,7 @@ def create_app(
         await chatgpt.cancel_sign_in()
         await jobs.stop()
 
-    app = FastAPI(title="GuitarAI", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="Rosace", version=__version__, lifespan=lifespan)
     app.state.services = Services(settings, library, store, jobs, chatgpt, reviewer, reviews)
 
     @app.middleware("http")
@@ -61,7 +61,7 @@ def create_app(
         host = urlsplit(f"//{request.headers.get('host', '')}").hostname
         origin = request.headers.get("origin")
         if host not in LOCAL_HOSTS or (origin and urlsplit(origin).hostname not in LOCAL_HOSTS):
-            return JSONResponse({"detail": "GuitarAI only answers this computer"}, 403)
+            return JSONResponse({"detail": "Rosace only answers this computer"}, 403)
         return await call_next(request)
 
     @app.exception_handler(LookupError)
@@ -87,7 +87,7 @@ def create_app(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="guitar-ai")
+    parser = argparse.ArgumentParser(prog="rosace")
     parser.add_argument("--port", type=int, default=8321)
     args = parser.parse_args()
     # Localhost only. Open pages hold an event stream, so do not wait for them to close.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts GuitarAI. Installs project-local dependencies the first time.
+# Starts Rosace. Installs project-local dependencies the first time.
 #   ./run.sh            build and open the app
 #   ./run.sh --dev      hot reload for frontend work
 #   ./run.sh --no-open  do not open a browser window
@@ -22,12 +22,12 @@ command -v uv >/dev/null || missing+=(uv)
 command -v npm >/dev/null || missing+=(node)
 command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || missing+=(ffmpeg)
 if [ ${#missing[@]} -gt 0 ]; then
-  echo "GuitarAI needs: ${missing[*]}. Install with:  brew install ${missing[*]}" >&2
+  echo "Rosace needs: ${missing[*]}. Install with:  brew install ${missing[*]}" >&2
   exit 1
 fi
 
 if curl -sf -m 2 "http://127.0.0.1:$PORT/api/health" >/dev/null; then
-  echo "GuitarAI is already running at http://127.0.0.1:$PORT"
+  echo "Rosace is already running at http://127.0.0.1:$PORT"
   [ $OPEN = 1 ] && open "http://127.0.0.1:$PORT"
   exit 0
 fi
@@ -54,11 +54,11 @@ if [ $OPEN = 1 ]; then
   done) &
 fi
 
-echo "GuitarAI: $URL  (Ctrl+C to stop)"
+echo "Rosace: $URL  (Ctrl+C to stop)"
 if [ $DEV = 1 ]; then
   trap 'kill 0' EXIT
   npm --prefix frontend run dev &
-  uv run --project backend guitar-ai --port $PORT
+  uv run --project backend rosace --port $PORT
 else
-  exec uv run --project backend guitar-ai --port $PORT
+  exec uv run --project backend rosace --port $PORT
 fi

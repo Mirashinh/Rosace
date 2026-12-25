@@ -151,7 +151,7 @@ def _explain(status: int | None, code: object) -> ReviewError:
     """Our own words for a refusal. OpenAI's text is not repeated: it could contain anything."""
     if code == "subscription_sharing_usage_limit_exceeded" or status == 429:
         return ReviewError(
-            "You reached a usage limit of your ChatGPT plan, or the one you set for GuitarAI."
+            "You reached a usage limit of your ChatGPT plan, or the one you set for Rosace."
             f" See {USAGE_PAGE}. What is finished is kept, and you can go on later."
         )
     if code == "subscription_sharing_user_not_eligible":

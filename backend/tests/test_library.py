@@ -6,7 +6,7 @@ import signals
 import soundfile as sf
 from fastapi.testclient import TestClient
 
-from guitar_ai.main import create_app
+from rosace.main import create_app
 
 
 @pytest.mark.parametrize("name", ["a.wav", "a.flac", "a.mp3", "a.m4a"])
@@ -65,7 +65,7 @@ def test_hostile_filename_stays_inside_the_library(client, settings, tmp_path):
     assert {p.name for p in settings.data_dir.iterdir()} <= {
         "library",
         "analysis",
-        "guitar_ai.db",
+        "rosace.db",
     }
 
 
@@ -76,6 +76,14 @@ def test_library_survives_a_restart(client, settings, add_song):
         [found] = restarted.get("/api/songs").json()
         assert (found["title"], found["artist"]) == ("Étude", "Me")
         assert restarted.get(f"/api/songs/{song['id']}/audio").status_code == 200
+
+
+def test_the_library_of_the_earlier_name_is_taken_over(settings, tmp_path, client, add_song):
+    song = add_song()
+    settings.database.rename(settings.data_dir / "guitar_ai.db")
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as renamed:
+        assert [s["id"] for s in renamed.get("/api/songs").json()] == [song["id"]]
+    assert not (settings.data_dir / "guitar_ai.db").exists()
 
 
 def test_delete_removes_files(client, settings, add_song):

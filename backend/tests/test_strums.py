@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from guitar_ai.analysis.strums import find_strokes, read_strums
-from guitar_ai.models.base import RawStrums
-from guitar_ai.schemas import Measure
+from rosace.analysis.strums import find_strokes, read_strums
+from rosace.models.base import RawStrums
+from rosace.schemas import Measure
 
 MEASURES = [Measure(number=i + 1, start=i * 2, end=i * 2 + 2, beats=4) for i in range(4)]
 

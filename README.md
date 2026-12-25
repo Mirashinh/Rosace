@@ -1,4 +1,4 @@
-# GuitarAI
+# Rosace
 
 Practice guitar with your own recordings. Import a song, slow it down without changing its
 pitch, loop the hard parts, and follow beats, bars and chords detected by AI on your Mac.
@@ -64,7 +64,7 @@ Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions
 |---|---|
 | `data/library` | Imported recordings: original, decoded audio, waveform and silent video |
 | `data/analysis` | Raw model predictions |
-| `data/guitar_ai.db` | Library and analysis metadata |
+| `data/rosace.db` | Library and analysis metadata |
 | `weights/` | Model weights |
 
 None of this enters Git. Documentation: [architecture](docs/architecture.md),
@@ -95,11 +95,11 @@ this way, so it gets a picture of the sound. Whether tabs get better has not bee
 
 Changed notes are green. **Combined** shows your draft again: it is never overwritten. A review that
 stops keeps what is finished, and **Go on** does the rest. Sign out in Settings; the sign-in is kept in
-the macOS Keychain. `GUITAR_AI_OFFLINE=1` switches all of this off.
+the macOS Keychain. `ROSACE_OFFLINE=1` switches all of this off.
 
 ## If YouTube links stop working
 
-YouTube changes often. Update the downloader, then restart GuitarAI:
+YouTube changes often. Update the downloader, then restart Rosace:
 
 ```bash
 uv lock --project backend --upgrade-package yt-dlp

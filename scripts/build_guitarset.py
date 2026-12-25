@@ -1,4 +1,4 @@
-"""Make backend/src/guitar_ai/guitarset/clips.npz from the GuitarSet data set.
+"""Make backend/src/rosace/guitarset/clips.npz from the GuitarSet data set.
 
 Needs annotation.zip, audio_mono-mic.zip and audio_mono-pickup_mix.zip from
 https://zenodo.org/records/3371780, each unpacked in its own folder:
@@ -14,9 +14,9 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from guitar_ai.analysis.fingerprint import fingerprint
-from guitar_ai.analysis.originals import CLIPS
-from guitar_ai.models.guitab.vendor.notes import OPEN_PITCH
+from rosace.analysis.fingerprint import fingerprint
+from rosace.analysis.originals import CLIPS
+from rosace.models.guitab.vendor.notes import OPEN_PITCH
 
 # Known mistakes, https://github.com/marl/GuitarSet/issues/5: these notes are written too late.
 LATE = {"04_BN3-154-E_comp": 0.409, "04_Jazz1-200-B_comp": 0.309}

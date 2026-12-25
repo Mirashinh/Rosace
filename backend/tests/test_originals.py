@@ -5,9 +5,9 @@ import pytest
 import signals
 from test_review import lab  # noqa: F401  (a fixture)
 
-from guitar_ai.analysis import originals
-from guitar_ai.analysis.fingerprint import FINER, compare, fingerprint
-from guitar_ai.analysis.originals import Match, _clips, recognise, write_original
+from rosace.analysis import originals
+from rosace.analysis.fingerprint import FINER, compare, fingerprint
+from rosace.analysis.originals import Match, _clips, recognise, write_original
 
 RATE = signals.RATE
 

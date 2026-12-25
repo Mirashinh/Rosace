@@ -1,4 +1,4 @@
-# GuitarAI
+# Rosace
 
 Local-first AI app for learning guitar from your own recordings. Personal,
 non-commercial project by a Data Science & AI student who also wants to
@@ -20,8 +20,8 @@ cd backend && uv run ruff check . && uv run ruff format .
 cd frontend && npm test && npm run typecheck
 ```
 
-Environment: `GUITAR_AI_DATA`, `GUITAR_AI_WEIGHTS` (folders), `GUITAR_AI_OFFLINE=1`
-(never download, and no AI review). Point `GUITAR_AI_DATA` at a temporary folder for manual testing, so
+Environment: `ROSACE_DATA`, `ROSACE_WEIGHTS` (folders), `ROSACE_OFFLINE=1`
+(never download, and no AI review). Point `ROSACE_DATA` at a temporary folder for manual testing, so
 the real library is never touched.
 
 ## Hardware and constraints
@@ -30,12 +30,12 @@ the real library is never touched.
 - Free, offline after the first model download, no accounts, no paid APIs.
 - Network use: model downloads, a YouTube link that the user submits, and the AI review below.
 - Never upload recordings. The server binds to 127.0.0.1 and refuses other origins.
-- **The one exception, the optional AI review** (`backend/src/guitar_ai/review/`), sends the draft notes
+- **The one exception, the optional AI review** (`backend/src/rosace/review/`), sends the draft notes
   with their bars, chords, tuning and capo, spectrogram pictures and video frames to OpenAI. **Never
   audio**, titles, artists or files. Off by default: only after an official "Continue with ChatGPT"
   sign-in **and** the button for that song, which says what is sent. Official endpoints only; no API
   keys, no `~/.codex`. Tokens stay in the Keychain: never in logs, errors, SQLite or the frontend.
-  Off with `GUITAR_AI_OFFLINE=1`. Tests use `tests/fake_openai.py` and never the real service.
+  Off with `ROSACE_OFFLINE=1`. Tests use `tests/fake_openai.py` and never the real service.
 - Never commit recordings, weights or generated files (`data/`, `weights/`).
 - No model training, Docker, LangChain, MCP or agents without explicit approval.
 - Only recordings and videos the user has the right to use. Never use the global Python environment or sudo.
@@ -70,7 +70,7 @@ the real library is never touched.
 ## Adding a model
 
 1. Verify repository, weights, licences and dependencies. Record them in `docs/model_registry.md`.
-2. Write one adapter in `backend/src/guitar_ai/models/` returning a type from `base.py`.
+2. Write one adapter in `backend/src/rosace/models/` returning a type from `base.py`.
 3. Add a `ModelSpec` in `registry.py` with a pinned URL and SHA-256. Keep that file torch-free.
 4. Load checkpoints with `weights_only=True` or safetensors. Never unpickle untrusted files.
 5. Compare the adapter with the original implementation on the same audio.

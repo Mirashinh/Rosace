@@ -33,9 +33,9 @@ import jwt
 from ..schemas import ChatGPTAccount, ChatGPTStatus
 from .errors import OFFLINE, SIGN_IN_AGAIN, ReviewError
 
-log = logging.getLogger("guitar_ai.review")
+log = logging.getLogger("rosace.review")
 
-APP_NAME = "GuitarAI"
+APP_NAME = "Rosace"
 FIRST_TIME = "dynamic_agent_client"  # stands for "register me"; never saved as our own ID
 USE_PLAN = "chatgpt.tokens.use.direct"
 SCOPES = f"openid profile email offline_access resource.invoke {USE_PLAN}"
@@ -75,10 +75,16 @@ class Vault(Protocol):
 class Keychain:
     """The macOS Keychain, by name: keyring could otherwise pick a plain file."""
 
-    SERVICE, ITEM = "GuitarAI", "ChatGPT sign-in"
+    SERVICE, ITEM = "Rosace", "ChatGPT sign-in"
+    EARLIER = "GuitarAI"  # the app's first name; a sign-in from then still counts
 
     def load(self) -> str | None:
-        return self._ask(lambda chain: chain.get_password(self.SERVICE, self.ITEM))
+        return self._ask(
+            lambda chain: (
+                chain.get_password(self.SERVICE, self.ITEM)
+                or chain.get_password(self.EARLIER, self.ITEM)
+            )
+        )
 
     def save(self, text: str) -> None:
         self._ask(lambda chain: chain.set_password(self.SERVICE, self.ITEM, text))
@@ -243,7 +249,7 @@ class ChatGPT:
         self._message = (
             None
             if ended
-            else "Signed out on this Mac. OpenAI did not confirm it, so also disconnect GuitarAI in"
+            else "Signed out on this Mac. OpenAI did not confirm it, so also disconnect Rosace in"
             " your ChatGPT settings."
         )
         await self._announce()
@@ -259,7 +265,7 @@ class ChatGPT:
                 raise ReviewError("Continue with ChatGPT first.", "sign in")
             if USE_PLAN not in account.scopes:
                 raise ReviewError(
-                    "You are signed in, but GuitarAI may not use your ChatGPT plan. Continue with"
+                    "You are signed in, but Rosace may not use your ChatGPT plan. Continue with"
                     " ChatGPT again and allow it.",
                     "sign in",
                 )
@@ -305,7 +311,7 @@ class ChatGPT:
         answer: asyncio.Future[dict[str, str]],
     ) -> None:
         """A web server with one page. Anything that is not OpenAI's answer changes nothing."""
-        status, text = "400 Bad Request", "This is not the answer GuitarAI is waiting for."
+        status, text = "400 Bad Request", "This is not the answer Rosace is waiting for."
         try:
             request = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
             first, *headers = request.decode("latin-1").split("\r\n")
@@ -324,10 +330,10 @@ class ChatGPT:
                 and not answer.done()
             ):
                 answer.set_result(single)
-                status, text = "200 OK", "You can close this page and go back to GuitarAI."
+                status, text = "200 OK", "You can close this page and go back to Rosace."
         except (ValueError, TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
             pass
-        page = f"<!doctype html><meta charset=utf-8><title>GuitarAI</title><p>{text}".encode()
+        page = f"<!doctype html><meta charset=utf-8><title>Rosace</title><p>{text}".encode()
         head = (
             f"HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n"
             f"Content-Length: {len(page)}\r\nConnection: close\r\nCache-Control: no-store\r\n"
@@ -504,7 +510,7 @@ def _tokens(body: dict, previous_refresh: str | None = None) -> Tokens:
     now = time.time()
     access, refresh = body.get("access_token"), body.get("refresh_token", previous_refresh)
     if not isinstance(access, str) or not access:
-        raise ReviewError("OpenAI did not send what GuitarAI needs. Try again.")
+        raise ReviewError("OpenAI did not send what Rosace needs. Try again.")
     lasts = _number(body.get("expires_in"), 3600)
     refresh_from = _number(body.get("earliest_refresh_at"), 0)
     return Tokens(access, refresh if isinstance(refresh, str) else None, now + lasts, refresh_from)

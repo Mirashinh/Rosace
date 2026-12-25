@@ -10,9 +10,9 @@ import pytest
 import signals
 import soundfile as sf
 
-from guitar_ai import library, youtube
-from guitar_ai.audio import AudioError
-from guitar_ai.db import SCHEMA_VERSION, Database
+from rosace import library, youtube
+from rosace.audio import AudioError
+from rosace.db import SCHEMA_VERSION, Database
 
 FLASHES = [0.5, 1.5, 2.5]
 

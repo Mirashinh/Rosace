@@ -8,18 +8,18 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-from guitar_ai.analysis import jobs as jobs_module
-from guitar_ai.analysis.store import cache_key
-from guitar_ai.config import Settings
-from guitar_ai.main import create_app
-from guitar_ai.models.registry import DEFAULT_MODEL, MODELS
-from guitar_ai.models.weights import WeightsError, ensure_weights
+from rosace.analysis import jobs as jobs_module
+from rosace.analysis.store import cache_key
+from rosace.config import Settings
+from rosace.main import create_app
+from rosace.models.registry import DEFAULT_MODEL, MODELS
+from rosace.models.weights import WeightsError, ensure_weights
 
 FAKE_OK = """
 import json, sys, numpy as np
 from pathlib import Path
-from guitar_ai.analysis.store import save_raw
-from guitar_ai.models.base import RawBeats, RawChords, RawNotes, RawStems, RawStrums, RawTab
+from rosace.analysis.store import save_raw
+from rosace.models.base import RawBeats, RawChords, RawNotes, RawStems, RawStrums, RawTab
 request = json.loads(sys.stdin.readline())
 with open(Path(request["weights_dir"]) / "calls.txt", "a") as log:
     log.write(request["model_id"] + "\\n")
@@ -382,4 +382,4 @@ def test_a_licence_to_accept_is_explained(tmp_path):
 
 
 def test_worker_command_is_the_real_one():
-    assert jobs_module.WORKER[-1] == "guitar_ai.analysis.worker"
+    assert jobs_module.WORKER[-1] == "rosace.analysis.worker"

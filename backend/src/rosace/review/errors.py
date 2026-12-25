@@ -15,5 +15,5 @@ class ReviewError(Exception):
         self.then = then
 
 
-OFFLINE = "The AI review is off, because GuitarAI was started offline (GUITAR_AI_OFFLINE=1)."
+OFFLINE = "The AI review is off, because Rosace was started offline (ROSACE_OFFLINE=1)."
 SIGN_IN_AGAIN = "ChatGPT ended this session. Continue with ChatGPT again to go on."

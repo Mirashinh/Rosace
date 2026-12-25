@@ -25,7 +25,7 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
     response = await fetch(`/api${path}`, init);
   } catch (error) {
     if (init?.signal?.aborted) throw error;
-    throw new Error('GuitarAI is not running. Start it again with ./run.sh');
+    throw new Error('Rosace is not running. Start it again with ./run.sh');
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
