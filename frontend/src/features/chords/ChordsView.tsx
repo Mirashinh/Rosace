@@ -18,18 +18,15 @@ export function ChordsView() {
   return (
     <main aria-label="Chords" className="flex min-h-0 min-w-0 flex-1 flex-col">
       {(watching || complete) && (
-        <div className={`flex shrink-0 gap-3 px-6 ${watching ? (large ? 'h-[46vh]' : 'h-[232px]') : ''}`}>
+        <div
+          className={`flex shrink-0 justify-center gap-3 px-6 ${watching ? (large ? 'h-[46vh]' : 'h-[232px]') : 'h-[148px]'}`}
+        >
           {watching && (
-            <div className="min-w-0 flex-1">
+            <div className="aspect-video h-full max-w-[72%]">
               <VideoView key={song.id} song={song} />
             </div>
           )}
-          {complete && !watching && (
-            <div className="min-w-0 flex-1">
-              <NowNext chords={chords.chords} stacked={false} />
-            </div>
-          )}
-          {complete && watching && <NowNext chords={chords.chords} stacked />}
+          {complete && <NowNext chords={chords.chords} />}
         </div>
       )}
       {complete ? (
@@ -104,7 +101,7 @@ function Listening() {
         </h2>
         <p className="pt-2 text-[14px] leading-relaxed text-pretty text-muted">
           {busy
-            ? (stage ?? 'You can already listen in the meantime.')
+            ? (stage?.startsWith('Download') ? stage : 'You can already listen in the meantime.')
             : (failed?.error ?? 'The search was stopped.')}
         </p>
         {!busy && (

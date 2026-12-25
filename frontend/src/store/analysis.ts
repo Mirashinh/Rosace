@@ -8,6 +8,7 @@ import type {
   StemAnalysis,
   StrumAnalysis,
 } from '@/api/types';
+import { spelled } from '@/music/chords';
 import { isAbsent } from '@/music/mixer';
 import type { Get, Set } from '.';
 import { attempt, forSong } from './notices';
@@ -54,7 +55,9 @@ export const createAnalysis = (set: Set, get: Get): AnalysisSlice => {
     });
   const loadChords = () =>
     forSong(get, (id) => api.chords(id, get().chordLevel), (chords) => {
-      if (!chords || chords.level === get().chordLevel) set({ chords });
+      if (!chords) set({ chords });
+      else if (chords.level === get().chordLevel)
+        set({ chords: { ...chords, chords: spelled(chords.chords) } });
     });
   const loadStems = () =>
     forSong(

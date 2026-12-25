@@ -6,6 +6,7 @@ import type {
   TabAnalysis,
   TabReading,
 } from '@/api/types';
+import { spelled } from '@/music/chords';
 import { shownTab, type Get, type Set } from '.';
 import { engine } from './engine';
 import { attempt, forSong, message } from './notices';
@@ -101,7 +102,9 @@ export const createTab = (set: Set, get: Get): TabSlice => {
           if (request === requests) set({ tab, review });
         },
       ),
-    loadOriginal: () => forSong(get, api.original, (original) => set({ original })),
+    loadOriginal: () => forSong(get, api.original, (original) =>
+        set({ original: original && { ...original, chords: spelled(original.chords) } }),
+      ),
 
     async makeTab() {
       const { beats, stems, health, strums } = get();

@@ -19,7 +19,7 @@ export function Header() {
       <Title />
       <Segments label="View" options={VIEWS} value={view} onChange={setView} large />
       <div className="flex justify-end gap-1">
-        {hasVideo && (
+        {hasVideo && view === 'chords' && (
           <IconButton
             label={videoSize === 'hidden' ? 'Show video' : 'Hide video'}
             active={videoSize !== 'hidden'}

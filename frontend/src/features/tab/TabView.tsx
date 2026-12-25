@@ -196,7 +196,7 @@ function Sheet(props: Props) {
     void useApp.getState().correct((now) => {
       const moved = moveNote(now, from, to);
       if (moved) select(moved.spot);
-      else useApp.getState().notify('That note can’t be played there.');
+      else useApp.getState().notify('That note can’t go there.');
       return moved?.corrections ?? null;
     });
   };

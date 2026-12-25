@@ -87,6 +87,8 @@ export interface ChordEvent {
   root: string | null;
   quality: string | null;
   confidence: number | null;
+  /** Set by `spelled`: whether black keys are written with flats in this song. */
+  flats?: boolean;
 }
 
 export interface ChordAnalysis {

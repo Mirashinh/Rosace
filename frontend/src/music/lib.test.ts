@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Measure } from '@/api/types';
-import { chordName, PITCH_CLASS, suggestVoicing } from './chords';
+import { chordName, PITCH_CLASS, spelled, suggestVoicing } from './chords';
 import { formatTime, indexAt, makeLoop, nextPosition, previousPosition, snapToBeat } from './time';
 
 const TONES: Record<string, number[]> = {
@@ -75,4 +75,22 @@ it('snaps to the nearest beat and rejects tiny loops', () => {
   expect(snapToBeat(1.3, [])).toBe(1.3);
   expect(makeLoop(3, 1, 10)).toEqual({ start: 1, end: 3 });
   expect(makeLoop(1, 1.1, 10)).toBeNull();
+});
+
+describe('spelling a song', () => {
+  const chord = (root: string, quality: string, start: number) => ({
+    start,
+    end: start + 1,
+    label: `${root}:${quality}`,
+    root,
+    quality,
+    confidence: null,
+  });
+  const names = (...list: ReturnType<typeof chord>[]) => spelled(list).map((c) => chordName(c).full);
+  it('writes flats in keys with flats, and sharps elsewhere', () => {
+    expect(names(chord('Eb', 'maj', 0), chord('Ab', 'min', 1), chord('Bb', '7', 2))[1]).toBe('A♭m');
+    expect(names(chord('E', 'maj', 0), chord('Ab', 'min', 1), chord('A', 'maj', 2))[1]).toBe('G♯m');
+    expect(names(chord('Ab', 'maj', 0), chord('Gb', 'maj', 1))[1]).toBe('G♭');
+    expect(names(chord('D', 'maj', 0), chord('Gb', 'min', 1))[1]).toBe('F♯m');
+  });
 });

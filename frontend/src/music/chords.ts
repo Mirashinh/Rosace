@@ -26,18 +26,34 @@ export interface ChordName {
   full: string;
 }
 
-export function chordName(chord: Pick<ChordEvent, 'label' | 'root' | 'quality'>): ChordName {
+export function chordName(
+  chord: Pick<ChordEvent, 'label' | 'root' | 'quality' | 'flats'>,
+): ChordName {
   if (!chord.root || !chord.quality) {
     const full = chord.label === 'N' ? 'N.C.' : '?';
     return { root: full, suffix: '', full };
   }
   const minor = /^(min|dim|hdim)/.test(chord.quality);
   const root =
-    chord.root === 'Gb'
+    chord.root === 'Gb' && !chord.flats
       ? 'F♯'
-      : ((minor && SHARP_IF_MINOR[chord.root]) || chord.root.replace('b', '♭'));
+      : ((minor && !chord.flats && SHARP_IF_MINOR[chord.root]) || chord.root.replace('b', '♭'));
   const suffix = SUFFIX[chord.quality] ?? chord.quality;
   return { root, suffix, full: root + suffix };
+}
+
+/** Major chords that only keys with flats, or only keys with sharps, have much use for. */
+const FLAT_SIDE = ['F', 'Bb', 'Eb', 'Ab', 'Db'];
+const SHARP_SIDE = ['G', 'D', 'A', 'E', 'B'];
+
+/** Decide once for a whole song: in E flat it is A♭m, and never G♯m. */
+export function spelled(chords: ChordEvent[]): ChordEvent[] {
+  const time = (roots: string[]) =>
+    chords
+      .filter((c) => c.root && roots.includes(c.root) && !/^(min|dim|hdim)/.test(c.quality ?? ''))
+      .reduce((sum, c) => sum + c.end - c.start, 0);
+  const flats = time(FLAT_SIDE) > time(SHARP_SIDE);
+  return chords.map((chord) => ({ ...chord, flats }));
 }
 
 export const PITCH_CLASS: Record<string, number> = {

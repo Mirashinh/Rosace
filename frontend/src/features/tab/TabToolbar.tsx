@@ -61,12 +61,13 @@ function Source({ original: { source, clip, tab } }: { original: OriginalTab }) 
 function About({ tab }: { tab: TabAnalysis }) {
   const { setCorrected, correct } = useApp.getState();
   const setup = describeSetup(tab.tuning_name, tab.capo);
+  const about = setup ? setup[0]!.toUpperCase() + setup.slice(1) : 'A first draft by the computer';
   const count = tab.corrections.length;
   const pale = tab.reading !== 'reviewed' && tab.second !== null && tab.sure < tab.notes;
   return (
     <>
       <p className="truncate" title={`${tab.notes} notes${tab.left_out ? `, ${tab.left_out} that no hand can play here left out` : ''}`}>
-        {setup || 'A first draft by the computer'}
+        {about}
         {pale && '. Pale notes are less certain'}
         {tab.reading === 'reviewed' && (
           <>

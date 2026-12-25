@@ -3,7 +3,7 @@ import type { Voicing } from '@/music/chords';
 const FRETS = 5;
 
 /** A common way to hold a chord, in the colour of the text around it. */
-export function ChordDiagram({ voicing, size = 84 }: { voicing: Voicing; size?: number }) {
+export function ChordDiagram({ voicing, className }: { voicing: Voicing; className: string }) {
   const fretted = voicing.filter((f) => f > 0);
   const highest = Math.max(...fretted);
   // Show the nut whenever the shape fits in the first frets.
@@ -13,12 +13,10 @@ export function ChordDiagram({ voicing, size = 84 }: { voicing: Voicing; size?: 
   const y = (fret: number) => top + (fret - base + 0.5) * dy;
   return (
     <svg
-      width={size}
-      height={size * (88 / 84)}
       viewBox="0 0 84 88"
       role="img"
       aria-label={`Frets ${voicing.map((f) => (f < 0 ? 'x' : f)).join(' ')}`}
-      className="shrink-0"
+      className={`h-auto shrink-0 ${className}`}
       fill="currentColor"
       stroke="currentColor"
     >

@@ -1,6 +1,6 @@
 [project]
 name = "rosace"
-version = "0.1.0"
+version = "1.0.0"
 description = "Rosace: local-first AI guitar practice app (backend)"
 requires-python = ">=3.11,<3.12"
 dependencies = [
