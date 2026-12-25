@@ -1,12 +1,11 @@
+import { token } from '@/ui/useScheme';
 import type { LoopRange } from '@/audio/engine';
-import { chordName } from '@/music/chords';
-import { formatTime, indexAt } from '@/music/time';
-import type { BeatEvent, ChordEvent, Measure } from '@/api/types';
+import { formatTime } from '@/music/time';
+import type { BeatEvent, Measure } from '@/api/types';
 
-export const RULER = 24;
-export const CHORDS = 28;
-export const WAVE = 92;
-export const HEIGHT = RULER + CHORDS + WAVE + 6;
+export const RULER = 22;
+export const WAVE = 56;
+export const HEIGHT = RULER + WAVE + 8;
 
 export interface View {
   width: number;
@@ -18,42 +17,21 @@ export interface View {
 export interface Scene {
   beats: BeatEvent[];
   measures: Measure[];
-  chords: ChordEvent[];
+  /** Pairs of lowest and highest sample, evenly over the song. */
+  peaks: Int8Array | null;
   loop: LoopRange | null;
   looping: boolean;
   position: number;
 }
 
-export interface Palette {
-  night: string;
-  surface: string;
-  raised: string;
-  line: string;
-  ink: string;
-  muted: string;
-  faint: string;
-  brass: string;
-}
+const COLORS = ['card', 'raised', 'line', 'ink', 'muted', 'faint', 'rose', 'rose-fill', 'on-rose', 'wave'] as const;
+export type Palette = Record<(typeof COLORS)[number], string>;
 
-export function readPalette(): Palette {
-  const css = getComputedStyle(document.documentElement);
-  const color = (name: string) => css.getPropertyValue(`--color-${name}`).trim();
-  return {
-    night: color('night'),
-    surface: color('surface'),
-    raised: color('raised'),
-    line: color('line'),
-    ink: color('ink'),
-    muted: color('muted'),
-    faint: color('faint'),
-    brass: color('brass'),
-  };
-}
+export const readPalette = () =>
+  Object.fromEntries(COLORS.map((name) => [name, token(name)])) as Palette;
 
-const SANS = "'Instrument Sans Variable', sans-serif";
-const MONO = "'IBM Plex Mono', monospace";
+const FONT = "-apple-system, 'SF Pro Text', system-ui, sans-serif";
 
-/** Everything except the waveform, which WaveSurfer renders underneath. */
 export function drawTimeline(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -64,14 +42,14 @@ export function drawTimeline(
   const x = (time: number) => time * scale - scroll;
   const from = scroll / scale;
   const to = (scroll + width) / scale;
-  const waveTop = RULER + CHORDS;
+  const waveTop = RULER;
   const waveBottom = waveTop + WAVE;
   ctx.clearRect(0, 0, width, HEIGHT);
 
   drawLoop(ctx, scene, x, waveBottom, colors);
+  drawWave(ctx, scene, view, colors);
   if (scene.measures.length) drawBars(ctx, scene, view, x, from, to, colors);
   else drawSeconds(ctx, x, from, Math.min(to, duration), scale, colors);
-  drawChords(ctx, scene, x, from, to, width, colors);
 
   if (scale * duration > width + 1) {
     const total = scale * duration;
@@ -80,7 +58,7 @@ export function drawTimeline(
   }
 
   const head = Math.round(x(scene.position));
-  ctx.fillStyle = colors.brass;
+  ctx.fillStyle = colors['rose-fill'];
   ctx.fillRect(head - 0.5, RULER - 6, 1.5, waveBottom - RULER + 6);
   ctx.beginPath();
   ctx.moveTo(head - 5, RULER - 13);
@@ -95,7 +73,7 @@ function drawLoop(ctx: CanvasRenderingContext2D, scene: Scene, x: X, bottom: num
   if (!scene.loop) return;
   const a = x(scene.loop.start);
   const b = x(scene.loop.end);
-  const color = scene.looping ? c.brass : c.faint;
+  const color = scene.looping ? c['rose-fill'] : c.faint;
   ctx.fillStyle = color;
   ctx.globalAlpha = scene.looping ? 0.15 : 0.08;
   ctx.fillRect(a, 0, b - a, bottom);
@@ -108,7 +86,7 @@ function drawLoop(ctx: CanvasRenderingContext2D, scene: Scene, x: X, bottom: num
     ctx.beginPath();
     ctx.roundRect(edge - 3, bottom - WAVE / 2 - 11, 6, 22, 2);
     ctx.fill();
-    ctx.fillStyle = c.night;
+    ctx.fillStyle = c['on-rose'];
     ctx.fillRect(edge - 0.5, bottom - WAVE / 2 - 5, 1, 10);
     ctx.fillStyle = color;
   }
@@ -123,7 +101,7 @@ function drawBars(
   to: number,
   c: Palette,
 ) {
-  const waveTop = RULER + CHORDS;
+  const waveTop = RULER;
   const barWidth = ((view.duration || 1) * view.scale) / measures.length;
   // Label every bar, or every 2nd, 4th, 8th... when they would collide.
   let every = 1;
@@ -138,7 +116,7 @@ function drawBars(
     }
     ctx.globalAlpha = 1;
   }
-  ctx.font = `11px ${MONO}`;
+  ctx.font = `11px ${FONT}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   for (const measure of measures) {
@@ -147,7 +125,7 @@ function drawBars(
     const labelled = (measure.number - 1) % every === 0;
     if (barWidth > 6 || labelled) {
       ctx.fillStyle = c.ink;
-      ctx.globalAlpha = labelled ? 0.24 : 0.12;
+      ctx.globalAlpha = labelled ? 0.14 : 0.06;
       ctx.fillRect(left, waveTop, 1, WAVE);
       ctx.globalAlpha = 1;
     }
@@ -171,7 +149,7 @@ function drawSeconds(
   c: Palette,
 ) {
   const step = STEPS.find((s) => s * scale >= 64) ?? 600;
-  ctx.font = `11px ${MONO}`;
+  ctx.font = `11px ${FONT}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   for (let i = Math.floor(from / step); i * step <= to; i++) {
@@ -183,40 +161,26 @@ function drawSeconds(
   }
 }
 
-function drawChords(
-  ctx: CanvasRenderingContext2D,
-  { chords, position }: Scene,
-  x: X,
-  from: number,
-  to: number,
-  width: number,
-  c: Palette,
-) {
-  if (chords.length === 0) return;
-  const starts = chords.map((chord) => chord.start);
-  const active = indexAt(starts, position);
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  for (let i = Math.max(indexAt(starts, from), 0); i < chords.length; i++) {
-    const chord = chords[i]!;
-    if (chord.start > to) break;
-    const left = x(chord.start);
-    const right = x(chord.end);
-    const isActive = i === active && position < chord.end;
-    const silent = chord.root === null;
-    if (!silent || isActive) {
-      ctx.fillStyle = isActive ? c.brass : c.raised;
-      ctx.beginPath();
-      ctx.roundRect(left + 0.5, RULER + 2, Math.max(right - left - 1.5, 1), CHORDS - 6, 3);
-      ctx.fill();
-    }
-    const name = chordName(chord).full;
-    ctx.font = `600 12px ${SANS}`;
-    // Keep the name of a long chord visible while its start is off screen.
-    const textLeft = Math.max(left, 0) + 5;
-    if (textLeft + ctx.measureText(name).width + 3 <= Math.min(right, width + 40)) {
-      ctx.fillStyle = isActive ? c.night : silent ? c.faint : c.ink;
-      ctx.fillText(name, textLeft, RULER + CHORDS / 2);
-    }
+const BAR = 3.5; // pixels from one line of the waveform to the next
+
+/** What was played is rose, what is to come is pale. */
+function drawWave(ctx: CanvasRenderingContext2D, { peaks, position }: Scene, view: View, c: Palette) {
+  if (!peaks) return;
+  const { width, scroll, scale, duration } = view;
+  const perPixel = peaks.length / 2 / (duration * scale);
+  const middle = RULER + WAVE / 2;
+  const head = position * scale;
+  // Lines belong to the song, not to the window, so they do not shimmer while it scrolls.
+  for (let i = Math.floor(scroll / BAR); i * BAR < scroll + width; i++) {
+    const [from, to] = [Math.floor(i * BAR * perPixel), Math.ceil((i + 1) * BAR * perPixel)];
+    let loudest = 0;
+    for (let at = from * 2; at < Math.min(to * 2, peaks.length); at++)
+      loudest = Math.max(loudest, Math.abs(peaks[at]!));
+    if (from * 2 >= peaks.length) break;
+    const height = Math.max((loudest / 127) * (WAVE - 6), 2);
+    ctx.fillStyle = i * BAR < head ? c['rose-fill'] : c.wave;
+    ctx.beginPath();
+    ctx.roundRect(i * BAR - scroll, middle - height / 2, 2, height, 1);
+    ctx.fill();
   }
 }

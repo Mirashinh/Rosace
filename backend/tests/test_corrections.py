@@ -96,6 +96,13 @@ def test_a_new_note_in_a_triplet_follows_the_triplet():
     assert [at for at, _ in notes(bars)[0]] == [24, 32, 40, 48]
 
 
+def test_a_copied_triplet_stays_a_triplet():
+    third = BEAT / 3
+    copied = [Correction(time=2.5 + i * third, to_pitch=60 + i, to_string=2) for i in range(3)]
+    bars, lost = tab(*copied)
+    assert [at for at, _ in notes(bars)[1]] == [0, 24, 32, 40] and lost == 0
+
+
 @pytest.mark.parametrize("seed", range(8))
 def test_any_correction_leaves_full_bars_and_possible_chords(seed):
     rng = np.random.default_rng(seed)

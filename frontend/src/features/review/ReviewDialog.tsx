@@ -65,14 +65,15 @@ export function ReviewDialog({ onClose }: { onClose: () => void }) {
         <Account />
         {ready && (
           <>
-            <div role="radiogroup" aria-label="How much to review" className="self-start text-[12px] text-muted">
+            <div className="self-start">
               <Segments
+                label="How much to review"
                 value={scope}
                 onChange={setScope}
                 options={[
-                  { id: 'short', label: `${bars} first`, hint: 'The passage at the playhead' },
+                  { value: 'short', label: `${bars} first`, hint: 'The passage at the playhead' },
                   {
-                    id: 'all',
+                    value: 'all',
                     label: open.length === review.passages.length ? 'Whole song' : 'Everything left',
                     hint: `${open.length} passages of up to 15 seconds`,
                   },
@@ -86,7 +87,7 @@ export function ReviewDialog({ onClose }: { onClose: () => void }) {
                 value={model?.id ?? ''}
                 disabled={!models?.length}
                 onChange={(event) => setChosen(event.target.value)}
-                className="h-7 min-w-0 flex-1 rounded-control bg-raised px-2 text-[12px] text-ink"
+                className="h-8 min-w-0 flex-1 rounded-control bg-raised px-2.5 text-ink"
               >
                 {models?.map(({ id, name }) => (
                   <option key={id} value={id}>
@@ -104,7 +105,7 @@ export function ReviewDialog({ onClose }: { onClose: () => void }) {
                   type="checkbox"
                   checked={video}
                   onChange={(event) => setVideo(event.target.checked)}
-                  className="accent-brass"
+                  className="accent-rose"
                 />
                 Also send still frames of the video. Useful if it shows the hands.
               </label>

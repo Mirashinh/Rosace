@@ -20,6 +20,7 @@ from .parts import TICKS, Group, Heard, Neck
 from .rhythm import beat_edges
 
 SAME = 0.06  # seconds between a corrected note and the same note in another draft
+EXACT = 0.002  # seconds; a note that was put on a place, not just near one
 ONE_COLUMN = 0.025  # closer than this to a column, a note belongs in it
 SIXTEENTH, SIXTH = TICKS // 4, TICKS // 6
 
@@ -129,6 +130,14 @@ def _place(
     triplet = any(tick // TICKS == beat and tick % 3 for tick in columns)
     step = SIXTH if triplet else SIXTEENTH
     free = [t for t in range(beat * TICKS, (beat + 1) * TICKS + 1, step) if t < length]
+    # A copied bar brings its own triplets and short notes, which fit if the beat has no others.
+    inside = [tick for tick in columns if tick // TICKS == beat]
+    free += [
+        t
+        for t in range(beat * TICKS, (beat + 1) * TICKS)
+        if abs(when(t) - moment) <= EXACT
+        and any(all(tick % unit == 0 for tick in [*inside, t]) for unit in (3, 4))
+    ]
     best = min(free + columns, key=lambda tick: abs(when(tick) - moment))
     if best not in columns and columns:
         closest = min(columns, key=lambda tick: abs(when(tick) - moment))

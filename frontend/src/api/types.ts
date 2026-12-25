@@ -92,7 +92,6 @@ export interface ChordEvent {
 export interface ChordAnalysis {
   chords: ChordEvent[];
   level: ChordLevel;
-  raw_count: number;
   run: ModelRun;
 }
 

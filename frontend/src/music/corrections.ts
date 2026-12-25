@@ -99,17 +99,69 @@ export function changeString(tab: TabAnalysis, spot: Spot, up: boolean): Edited 
   return null;
 }
 
+/** Play the same pitch on this very string, if it can and is free. */
+export function moveToString(tab: TabAnalysis, spot: Spot, string: number): Edited {
+  return moveNote(tab, spot, { ...spot, string });
+}
+
+/** Put a note elsewhere: another moment, another string, or both. Its pitch stays. */
+export function moveNote(tab: TabAnalysis, from: Spot, to: Spot): Edited {
+  const note = noteAt(tab, from);
+  if (!note || noteAt(tab, to)) return null;
+  const pitch = pitchAt(tab, note.string, note.fret);
+  const fret = pitch - pitchAt(tab, to.string, 0);
+  if (fret < 0 || fret > highestFret(tab)) return null;
+  const moved = from.bar !== to.bar || from.tick !== to.tick;
+  const target = { to_pitch: pitch, to_string: to.string };
+  const time = moved ? { to_time: timeAt(tab.bars[to.bar]!, to.tick) } : {};
+  return { corrections: changed(tab, note, { ...target, ...time }), spot: to };
+}
+
+/** Everything struck in a bar, to put into another one. */
+export interface CopiedBar {
+  notes: { tick: number; string: number; fret: number }[];
+}
+
+export function copyBar(tab: TabAnalysis, index: number): CopiedBar {
+  const bar = tab.bars[index]!;
+  const ticks = columnTicks(bar);
+  return {
+    notes: bar.content.flatMap((column, i) =>
+      column.notes
+        .filter((note) => !note.tied)
+        .map(({ string, fret }) => ({ tick: ticks[i]!, string, fret })),
+    ),
+  };
+}
+
+/** Replace what a bar contains. Beats that this bar does not have are left out. */
+export function pasteBar(tab: TabAnalysis, index: number, copied: CopiedBar): Correction[] {
+  const bar = tab.bars[index]!;
+  const old = bar.content.flatMap((column) => column.notes.filter((note) => !note.tied));
+  const own = new Set(old.map((note) => note.correction));
+  const gone = { to_time: null, to_pitch: null, to_string: null };
+  const kept = tab.corrections.flatMap((c, i) =>
+    !own.has(i) ? [c] : c.pitch === null ? [] : [{ ...c, ...gone }],
+  );
+  const removed = old
+    .filter((note) => note.correction == null)
+    .map((note) => ({ time: note.time, pitch: pitchAt(tab, note.string, note.fret), ...gone }));
+  const added = copied.notes
+    .filter(({ tick }) => tick < bar.beats * BEAT)
+    .map(({ tick, string, fret }) => ({
+      time: timeAt(bar, tick),
+      pitch: null,
+      to_time: null,
+      to_pitch: pitchAt(tab, string, fret),
+      to_string: string,
+    }));
+  return [...kept, ...removed, ...added];
+}
+
 /** Let the note start one place earlier or later. */
 export function changeTime(tab: TabAnalysis, spot: Spot, later: boolean): Edited {
-  const note = noteAt(tab, spot);
-  const next = note && neighbour(tab, spot, later);
-  if (!next || noteAt(tab, next)) return null;
-  const to = {
-    to_time: timeAt(tab.bars[next.bar]!, next.tick),
-    to_pitch: pitchAt(tab, note.string, note.fret),
-    to_string: note.string,
-  };
-  return { corrections: changed(tab, note, to), spot: next };
+  const next = neighbour(tab, spot, later);
+  return next && moveNote(tab, spot, next);
 }
 
 /** The next place on the same string, also across bar lines. */

@@ -1,30 +1,33 @@
 import { X } from 'lucide-react';
 import { useEffect, useState, type DragEvent } from 'react';
-import { Workspace } from '@/features/chords/Workspace';
-import { ImportScreen } from '@/features/library/ImportScreen';
+import { ChordsView } from '@/features/chords/ChordsView';
+import { AddSongDialog } from '@/features/library/AddSong';
 import { Sidebar } from '@/features/library/Sidebar';
-import { SidePanel } from '@/features/sound/SidePanel';
+import { Welcome } from '@/features/library/Welcome';
+import { PlayerDock } from '@/features/player/PlayerDock';
 import { SettingsDialog } from '@/features/settings/SettingsDialog';
-import { Timeline } from '@/features/player/Timeline';
-import { Transport } from '@/features/player/Transport';
+import { SoundPanel } from '@/features/sound/SoundPanel';
+import { TabPage } from '@/features/tab/TabPage';
+import { startApp, useApp } from '@/store';
 import { IconButton } from '@/ui/controls';
-import { useApp } from '@/store';
+import { Header } from './Header';
 import { useShortcuts } from './useShortcuts';
+
+const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
 
 export function App() {
   const song = useApp((s) => s.song);
   const ready = useApp((s) => s.ready);
+  const view = useApp((s) => s.view);
   const panelOpen = useApp((s) => s.panelOpen);
-  const [settings, setSettings] = useState(false);
+  const [dialog, setDialog] = useState<'add' | 'settings' | null>(null);
   const [dragging, setDragging] = useState(false);
-  useEffect(() => useApp.getState().start(), []);
+  useEffect(startApp, []);
   useShortcuts();
-
-  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
 
   return (
     <div
-      className="grid h-full min-w-[960px] grid-cols-[224px_minmax(0,1fr)]"
+      className="grid h-full min-w-[880px] grid-cols-[244px_minmax(0,1fr)]"
       onDragOver={(event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();
@@ -41,22 +44,23 @@ export function App() {
         void useApp.getState().importFiles([...event.dataTransfer.files]);
       }}
     >
-      <Sidebar onSettings={() => setSettings(true)} />
+      <Sidebar onAdd={() => setDialog('add')} onSettings={() => setDialog('settings')} />
       <div className="flex min-h-0 min-w-0 flex-col">
         {song && !dragging ? (
           <>
-            <Transport />
-            <Timeline key={song.id} />
+            <Header />
             <div className="flex min-h-0 flex-1">
-              <Workspace />
-              {panelOpen && <SidePanel />}
+              {view === 'tab' ? <TabPage /> : <ChordsView />}
+              {panelOpen && <SoundPanel />}
             </div>
+            <PlayerDock key={song.id} />
           </>
         ) : (
-          ready && <ImportScreen dragging={dragging} />
+          ready && <Welcome dragging={dragging} />
         )}
       </div>
-      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
+      {dialog === 'add' && <AddSongDialog onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
       <Notices />
     </div>
   );
@@ -66,11 +70,11 @@ function Notices() {
   const notices = useApp((s) => s.notices);
   const dismiss = useApp((s) => s.dismiss);
   return (
-    <div role="status" className="fixed bottom-4 left-1/2 z-10 flex -translate-x-1/2 flex-col gap-2">
+    <div role="status" className="fixed top-4 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2">
       {notices.map(({ id, text, tone }) => (
         <div
           key={id}
-          className="flex max-w-[520px] items-center gap-2 rounded-control border border-line bg-raised py-1.5 pr-1.5 pl-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.45)]"
+          className="flex max-w-[520px] items-center gap-2 rounded-[18px] bg-card py-1.5 pr-1.5 pl-4 shadow-(--shadow-float)"
         >
           <span className={tone === 'error' ? 'text-alert' : ''}>{text}</span>
           <IconButton label="Dismiss" onClick={() => dismiss(id)}>

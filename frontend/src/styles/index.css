@@ -1,32 +1,67 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/instrument-sans';
-@import '@fontsource/ibm-plex-mono/400.css';
-@import '@fontsource/ibm-plex-mono/500.css';
 
-@theme {
-  --font-sans: 'Instrument Sans Variable', -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+/*
+ * Rosace: the ornament around a sound hole, in the colours of a rose.
+ * One accent, rose, always means "now" or "do this". The system font keeps it at home on a Mac.
+ */
+@theme static {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-display: ui-serif, 'New York', Georgia, serif;
 
-  /* Warm charcoal, from the window edge up to raised controls */
-  --color-night: #161413;
-  --color-surface: #1d1a18;
-  --color-raised: #282421;
-  --color-hover: #332e2a;
-  --color-line: #37312c;
+  --color-canvas: #fdf9fa;
+  --color-sidebar: #f6eef0;
+  --color-card: #ffffff;
+  --color-raised: #f3e9ec;
+  --color-hover: #ecdee2;
+  --color-line: #eadde1;
 
-  --color-ink: #efe8dc;
-  --color-muted: #b0a698;
-  --color-faint: #8f8578;
+  --color-ink: #23151a;
+  --color-muted: #6d565e;
+  --color-faint: #85707a;
 
-  /* One accent: what is happening now */
-  --color-brass: #d8a648;
-  --color-brass-dim: #4a3b20;
-  --color-wave: #56716f;
-  --color-alert: #e58a72;
-  --color-reviewed: #82c4bc;
-  --color-corrected: #9dbcf0;
+  --color-rose: #c41b4b;
+  --color-rose-fill: #cd1f51;
+  --color-rose-deep: #ab163f;
+  --color-rose-soft: #fce4ea;
+  --color-rose-mist: #fdf0f3;
+  --color-on-rose: #ffffff;
+  --color-wave: #dcb9c3;
+  --color-alert: #b3261e;
+  --color-reviewed: #0f7a70;
+  --color-corrected: #2b62c4;
 
-  --radius-control: 5px;
+  --radius-control: 9px;
+  --radius-card: 16px;
+  --shadow-float: 0 1px 2px rgb(60 10 25 / 0.06), 0 10px 30px rgb(60 10 25 / 0.1);
+  --shadow-knob: 0 1px 3px rgb(60 10 25 / 0.18), 0 0 0 0.5px rgb(60 10 25 / 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #171013;
+    --color-sidebar: #1f161a;
+    --color-card: #241a1f;
+    --color-raised: #2f2228;
+    --color-hover: #3c2b33;
+    --color-line: #38282f;
+
+    --color-ink: #f8eff1;
+    --color-muted: #c0abb2;
+    --color-faint: #9a848c;
+
+    --color-rose: #ff6f91;
+    --color-rose-fill: #d42e5b;
+    --color-rose-deep: #e0426d;
+    --color-rose-soft: #4d1c2b;
+    --color-rose-mist: #2b1a20;
+    --color-wave: #6d4a55;
+    --color-alert: #ff9d8a;
+    --color-reviewed: #6fd0c5;
+    --color-corrected: #9dbcf5;
+
+    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.45);
+    --shadow-knob: 0 1px 3px rgb(0 0 0 / 0.5);
+  }
 }
 
 @layer base {
@@ -35,13 +70,17 @@
   #root {
     height: 100%;
   }
+  :root {
+    color-scheme: light dark;
+  }
   body {
     margin: 0;
     overflow: hidden;
-    background: var(--color-night);
+    background: var(--color-canvas);
     color: var(--color-ink);
     font-size: 13px;
     line-height: 1.4;
+    letter-spacing: -0.005em;
     -webkit-font-smoothing: antialiased;
     user-select: none;
   }
@@ -49,71 +88,94 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--color-brass);
+    outline: 3px solid color-mix(in srgb, var(--color-rose) 55%, transparent);
     outline-offset: 1px;
   }
   ::selection {
-    background: var(--color-brass);
-    color: var(--color-night);
+    background: var(--color-rose-fill);
+    color: var(--color-on-rose);
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-line) transparent;
+    scrollbar-color: var(--color-hover) transparent;
   }
   dialog {
     margin: auto;
     color: inherit;
   }
   dialog::backdrop {
-    background: rgb(10 9 8 / 0.65);
+    background: rgb(35 12 20 / 0.35);
+    backdrop-filter: blur(3px);
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
   }
 }
 
 @utility tabular {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-/* Horizontal faders, drawn with a filled track up to --fill */
+/* Sliders with a round knob, filled up to --fill */
 .fader {
   appearance: none;
-  height: 16px;
+  height: 20px;
   background: transparent;
   cursor: pointer;
 }
 .fader::-webkit-slider-runnable-track {
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    var(--color-muted) var(--fill, 0%),
-    var(--color-line) var(--fill, 0%)
+    var(--color-rose) var(--fill, 0%),
+    var(--color-hover) var(--fill, 0%)
   );
 }
 .fader::-webkit-slider-thumb {
   appearance: none;
-  width: 8px;
-  height: 14px;
-  margin-top: -5.5px;
-  border-radius: 2px;
-  background: var(--color-ink);
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-knob);
 }
 .fader::-moz-range-track {
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
-  background: var(--color-line);
+  background: var(--color-hover);
 }
 .fader::-moz-range-progress {
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
-  background: var(--color-muted);
+  background: var(--color-rose);
 }
 .fader::-moz-range-thumb {
-  width: 8px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border: 0;
-  border-radius: 2px;
-  background: var(--color-ink);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-knob);
+}
+
+/* The petals of the rosace light up one after the other while the app listens. */
+@keyframes bloom {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+.petal-waiting {
+  animation: bloom 1.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

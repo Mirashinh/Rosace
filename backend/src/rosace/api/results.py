@@ -80,13 +80,13 @@ def song_stems(s: S, song_id: str) -> StemAnalysis | None:
 def stem_audio(s: S, song_id: str, name: StemName) -> FileResponse:
     """For "other", everything that is not in a named stem."""
     filename = "rest.flac" if name == "other" else f"{name}.flac"
-    return send_file(s.store.stemsend_file(song_id, filename), "audio/flac")
+    return send_file(s.store.stem_file(song_id, filename), "audio/flac")
 
 
 @router.get("/songs/{song_id}/stems/guitar/peaks")
 def guitar_peaks(s: S, song_id: str) -> FileResponse:
     """Like the peaks of the recording, for the guitar alone."""
-    return send_file(s.store.stemsend_file(song_id, "guitar.i8"), "application/octet-stream")
+    return send_file(s.store.stem_file(song_id, "guitar.i8"), "application/octet-stream")
 
 
 # Job routes are async so they run on the event loop that owns the queue.

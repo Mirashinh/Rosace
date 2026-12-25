@@ -1,39 +1,13 @@
-import type { AlphaTabApi, Settings } from '@coderline/alphatab';
-import { Download, Ear, Minus, Pencil, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import type { ChordEvent, OriginalTab, TabAnalysis, WrittenTab } from '@/api/types';
 import { useActiveIndex, useFrame } from '@/audio/usePosition';
-import { toAlphaTex } from '@/music/alphatex';
-import { noteAt, slotsOf, timeAt, type Spot } from '@/music/corrections';
-import { strokesOnTab } from '@/music/strokes';
+import { moveNote, noteAt, slotsOf, timeAt, type Spot } from '@/music/corrections';
 import { indexAt } from '@/music/time';
-import { describeSetup } from '@/music/tunings';
-import { Button, IconButton, Segments } from '@/ui/controls';
-import { engine, isBusy, useApp } from '@/store';
-import type {
-  ChordEvent,
-  OriginalTab,
-  TabAnalysis,
-  TabReading,
-  WrittenTab,
-} from '@/api/types';
-import type { BarBox, Place, Strings } from './score';
+import { engine, useApp } from '@/store';
+import { useScheme } from '@/ui/useScheme';
 import { TabEditor } from './TabEditor';
-import { CLEANER } from './TabPrompt';
-
-type Tools = typeof import('./score');
-type Score = ReturnType<Tools['readScore']>;
-
-interface Drawing {
-  tools: Tools;
-  api: AlphaTabApi;
-  settings: Settings;
-}
-
-interface Layout {
-  places: Place[];
-  boxes: BarBox[];
-  strings: Strings | null;
-}
+import { TabToolbar } from './TabToolbar';
+import { barAt, pixelsOf, useTabDrawing } from './useTabDrawing';
 
 /** One of the two: what was really played, or what the models heard. They are never mixed. */
 type Props =
@@ -41,74 +15,28 @@ type Props =
   | { generated: TabAnalysis; original?: undefined };
 
 const NO_CHORDS: ChordEvent[] = [];
-const ZOOMS = [0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5];
+
+/** Drawn again from scratch when macOS switches between light and dark. */
+export default function TabView(props: Props) {
+  return <Sheet key={useScheme()} {...props} />;
+}
 
 /** Tablature that follows the recording. alphaTab only draws; time comes from our engine. */
-export default function TabView(props: Props) {
+function Sheet(props: Props) {
   const { original, generated } = props;
   const tab: WrittenTab = props.original ? props.original.tab : props.generated;
   const detected = useApp((s) => s.chords?.chords ?? NO_CHORDS);
-  const chords = original?.chords ?? detected;
-  const zoom = useApp((s) => s.tabZoom);
-  const song = useApp((s) => s.song);
-  const loop = useApp((s) => (s.looping ? s.loop : null));
-  const hearTab = useApp((s) => s.hearTab);
   const strums = useApp((s) => (generated && s.showStrums ? s.strums : null));
-  const strokes = useMemo(() => strokesOnTab(tab, strums?.strokes ?? []), [tab, strums]);
-  const { setTabZoom, toggleHearTab, notify } = useApp.getState();
-  const host = useRef<HTMLDivElement>(null);
+  const loop = useApp((s) => (s.looping ? s.loop : null));
+  const { host, layout, saveGuitarPro } = useTabDrawing(tab, original?.chords ?? detected, strums);
   const scroller = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
-  const [drawing, setDrawing] = useState<Drawing | null>(null);
-  const [layout, setLayout] = useState<Layout | null>(null);
-  const shown = useRef<{ score: Score; tab: WrittenTab } | null>(null);
   const [selection, setSelection] = useState<[number, number] | null>(null);
   const [editing, setEditing] = useState(false);
   const [chosen, setChosen] = useState<Spot | null>(null);
+  const [carried, setCarried] = useState<Spot | null>(null); // where a dragged note would land
   // Other beats make other bars.
   const spot = editing && generated && chosen && tab.bars[chosen.bar] ? chosen : null;
-
-  useEffect(() => {
-    let api: AlphaTabApi | undefined;
-    let gone = false;
-    void import('./score').then((tools) => {
-      if (gone || !host.current) return;
-      const settings = tools.makeSettings();
-      settings.display.scale = useApp.getState().tabZoom;
-      api = tools.createView(host.current, settings);
-      const made = { tools, api, settings };
-      api.postRenderFinished.on(() => {
-        const now = shown.current;
-        if (now && !gone) setLayout(tools.readLayout(made.api, now.score, now.tab));
-      });
-      api.error.on((error) => notify(`The tab can’t be drawn: ${error.message}`, 'error'));
-      setDrawing(made);
-    });
-    return () => {
-      gone = true;
-      api?.destroy();
-    };
-  }, [notify]);
-
-  const title = song?.title ?? '';
-  const artist = song?.artist ?? null;
-  useEffect(() => {
-    if (!drawing) return;
-    const { tools, api, settings } = drawing;
-    const tex = toAlphaTex(tab, chords, { title, artist }, { on: strokes, as: 'arrows' });
-    const score = tools.readScore(tex, tab, settings);
-    shown.current = { score, tab };
-    // After an edit the old layout serves until the new one is there, so nothing flickers.
-    setLayout((old) => (old?.boxes.length === tab.bars.length ? old : null));
-    api.renderScore(score, [0]);
-  }, [drawing, tab, chords, strokes, title, artist]);
-
-  useEffect(() => {
-    if (!drawing || drawing.settings.display.scale === zoom) return;
-    drawing.settings.display.scale = zoom;
-    drawing.api.updateSettings();
-    drawing.api.render();
-  }, [drawing, zoom]);
 
   const starts = useMemo(() => layout?.places.map((place) => place.start) ?? [], [layout]);
   const active = useActiveIndex(tab.bars);
@@ -145,32 +73,21 @@ export default function TabView(props: Props) {
     // Only when the line changes, not on every bar.
   }, [line, layout]);
 
-  /** Where a place on the tab is drawn. */
-  const pixels = ({ bar, tick, string }: Spot) => {
-    const box = layout?.boxes[bar];
-    if (!box || !layout?.strings) return null;
-    const columns = layout.places.filter((place) => place.bar === bar);
-    const i = columns.findLastIndex((place) => place.tick <= tick);
-    const from = columns[i];
-    if (!from) return null;
-    const to = columns[i + 1] ?? { tick: tab.bars[bar]!.beats * 24, x: box.x + box.width };
-    const part = (tick - from.tick) / Math.max(to.tick - from.tick, 1);
-    const { top, gap } = layout.strings;
-    return { x: from.x + part * (to.x - from.x), y: top[bar]! + (string - 1) * gap, gap };
-  };
-
   const select = (next: Spot | null) => {
     setChosen(next);
     const bar = next && tab.bars[next.bar];
     // Then Space plays from the note that is being corrected.
     if (bar && !engine.state.playing) useApp.getState().seek(timeAt(bar, next.tick));
-    const at = next && pixels(next);
+  };
+  // The neck opens below and takes room, so look after it did.
+  useEffect(() => {
     const area = scroller.current;
+    const at = spot && layout && pixelsOf(layout, tab, spot);
     if (!at || !area) return;
     if (at.y < area.scrollTop + 40) area.scrollTo({ top: at.y - 80 });
     if (at.y > area.scrollTop + area.clientHeight - 60)
       area.scrollTo({ top: at.y - area.clientHeight + 120 });
-  };
+  }, [spot, layout, tab]);
 
   const startEditing = (on: boolean) => {
     if (!generated) return; // nothing to correct in what was measured
@@ -180,7 +97,7 @@ export default function TabView(props: Props) {
   };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const typing = (event.target as HTMLElement).matches('input:not([type=range]), textarea');
+      const typing = (event.target as HTMLElement).matches('input:not([type=range]), textarea, select');
       if (event.key.toLowerCase() !== 'e' || event.metaKey || event.ctrlKey || event.altKey) return;
       if (!typing && !document.querySelector('dialog[open]')) startEditing(!editing);
     };
@@ -188,36 +105,37 @@ export default function TabView(props: Props) {
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  /** The bar under the pointer, and the time of the column nearest to it. */
-  const under = (event: { clientX: number; clientY: number }) => {
-    const origin = host.current?.getBoundingClientRect();
-    if (!origin || !layout) return null;
-    const x = event.clientX - origin.left;
-    const y = event.clientY - origin.top;
-    const bar = layout.boxes.findIndex(
-      (b) => b && x >= b.x && x <= b.x + b.width && y >= b.y - 20 && y <= b.y + b.height + 20,
-    );
-    if (bar < 0) return null;
-    const columns = layout.places.filter((place) => place.bar === bar);
+  const point = (event: { clientX: number; clientY: number }) => {
+    const origin = host.current!.getBoundingClientRect();
+    return { x: event.clientX - origin.left, y: event.clientY - origin.top };
+  };
+  const barUnder = (event: { clientX: number; clientY: number }) => {
+    const { x, y } = point(event);
+    return layout && barAt(layout, x, y);
+  };
+  /** The time of the written column nearest to the pointer. */
+  const timeUnder = (event: { clientX: number; clientY: number }) => {
+    const bar = barUnder(event);
+    if (bar === null) return null;
+    const { x } = point(event);
+    const columns = layout!.places.filter((place) => place.bar === bar);
     const nearest = columns.reduce(
       (best, place) => (Math.abs(place.x - x) < Math.abs(best.x - x) ? place : best),
       columns[0]!,
     );
-    return { bar, time: nearest?.start ?? tab.bars[bar]!.start };
+    return nearest?.start ?? tab.bars[bar]!.start;
   };
-
   /** The place to edit nearest to the pointer. Written notes attract it. */
   const spotUnder = (event: { clientX: number; clientY: number }): Spot | null => {
-    const origin = host.current?.getBoundingClientRect();
-    const bar = under(event)?.bar;
-    if (!origin || bar === undefined || !layout?.strings) return null;
+    const bar = barUnder(event);
+    if (bar === null || !layout?.strings || !generated) return null;
+    const { x, y } = point(event);
     const { top, gap } = layout.strings;
-    const line = Math.round((event.clientY - origin.top - top[bar]!) / gap) + 1;
-    const string = Math.min(Math.max(line, 1), 6);
+    const string = Math.min(Math.max(Math.round((y - top[bar]!) / gap) + 1, 1), 6);
     const far = (tick: number) => {
-      const at = pixels({ bar, tick, string });
-      const away = Math.abs((at?.x ?? Infinity) - (event.clientX - origin.left));
-      return generated && noteAt(generated, { bar, tick, string }) ? away - gap : away;
+      const at = pixelsOf(layout, tab, { bar, tick, string });
+      const away = Math.abs((at?.x ?? Infinity) - x);
+      return noteAt(generated, { bar, tick, string }) ? away - gap : away;
     };
     const slots = slotsOf(tab.bars[bar]!);
     return { bar, string, tick: slots.reduce((best, tick) => (far(tick) < far(best) ? tick : best)) };
@@ -232,8 +150,8 @@ export default function TabView(props: Props) {
         setLoop({ start: first.start, end: last.end });
         seek(first.start);
       } else {
-        const spot = under(event);
-        if (spot) seek(spot.time);
+        const time = timeUnder(event);
+        if (time !== null) seek(time);
       }
       setSelection(null);
     };
@@ -248,82 +166,65 @@ export default function TabView(props: Props) {
     return loop !== null && middle >= loop.start && middle < loop.end;
   };
 
-  const save = () => {
-    if (!drawing) return;
-    const tex = toAlphaTex(tab, chords, { title, artist }, { on: strokes, as: 'pick strokes' });
-    const score = drawing.tools.readScore(tex, tab, drawing.settings);
-    const url = URL.createObjectURL(new Blob([drawing.tools.toGuitarPro(score, drawing.settings)]));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${title.replace(/[\\/:*?"<>|]/g, '-') || 'tab'}.gp`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const down = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    if (editing) {
+      const at = spotUnder(event);
+      select(at);
+      if (at && generated && noteAt(generated, at)) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setCarried(at);
+      }
+      return;
+    }
+    const bar = barUnder(event);
+    if (bar !== null) setSelection([bar, bar]);
+  };
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    if (carried) {
+      const at = spotUnder(event);
+      if (at) setCarried(at);
+      return;
+    }
+    const bar = selection && barUnder(event);
+    if (selection && bar !== null && bar !== selection[1]) setSelection([selection[0], bar]);
+  };
+  const drop = () => {
+    const [from, to] = [spot, carried];
+    setCarried(null);
+    if (!from || !to || (from.bar === to.bar && from.tick === to.tick && from.string === to.string)) return;
+    void useApp.getState().correct((now) => {
+      const moved = moveNote(now, from, to);
+      if (moved) select(moved.spot);
+      else useApp.getState().notify('That note can’t be played there.');
+      return moved?.corrections ?? null;
+    });
   };
 
-  const step = (by: number) => {
-    const at = ZOOMS.reduce((best, z, i) => (Math.abs(z - zoom) < Math.abs(ZOOMS[best]! - zoom) ? i : best), 0);
-    setTabZoom(ZOOMS[Math.min(Math.max(at + by, 0), ZOOMS.length - 1)]!);
-  };
-
+  const shownSpot = carried ?? spot;
   return (
-    <section aria-label="Tablature" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-9 shrink-0 items-center justify-between gap-3 px-5 text-[12px] text-muted">
-        {original ? (
-          <Source original={original} />
-        ) : editing ? (
-          <TabEditor tab={generated} spot={spot} onSelect={select} onClose={() => startEditing(false)} />
-        ) : (
-          <Legend tab={generated} />
-        )}
-        <div className="flex shrink-0 items-center gap-0.5">
-          {generated && (
-            <IconButton
-              label={editing ? 'Stop correcting' : 'Correct notes'}
-              shortcut="E"
-              active={editing}
-              onClick={() => startEditing(!editing)}
-            >
-              <Pencil size={14} />
-            </IconButton>
-          )}
-          <IconButton label="Hear the tab" shortcut="T" active={hearTab} onClick={toggleHearTab}>
-            <Ear size={14} />
-          </IconButton>
-          <IconButton label="Smaller tab" disabled={zoom <= ZOOMS[0]!} onClick={() => step(-1)}>
-            <Minus size={14} />
-          </IconButton>
-          <span className="tabular w-10 text-center">{Math.round(zoom * 100)}%</span>
-          <IconButton label="Larger tab" disabled={zoom >= ZOOMS.at(-1)!} onClick={() => step(1)}>
-            <Plus size={14} />
-          </IconButton>
-          <IconButton label="Save as Guitar Pro" disabled={!layout} onClick={save}>
-            <Download size={14} />
-          </IconButton>
-        </div>
-      </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3">
+    <>
+      <TabToolbar
+        original={original}
+        generated={generated}
+        editing={editing}
+        onEdit={() => startEditing(true)}
+        onSave={saveGuitarPro}
+      />
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4">
         <div
-          className="relative cursor-pointer touch-none"
-          onPointerDown={(event: PointerEvent) => {
-            if (event.button !== 0) return;
-            if (editing) {
-              select(spotUnder(event));
-              return;
-            }
-            const bar = under(event)?.bar;
-            if (bar !== undefined) setSelection([bar, bar]);
-          }}
-          onPointerMove={(event) => {
-            const bar = selection && under(event)?.bar;
-            if (selection && bar != null && bar !== selection[1]) setSelection([selection[0], bar]);
-          }}
+          className={`relative touch-none ${editing ? 'cursor-crosshair' : 'cursor-pointer'}`}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={drop}
+          onPointerCancel={() => setCarried(null)}
         >
           {layout?.boxes.map((box, i) =>
             i === active || marked(i) ? (
               <div
                 key={i}
                 aria-hidden
-                className={`absolute rounded-[3px] ${i === active ? 'bg-brass-dim/60' : 'bg-[#2a231a]'}`}
+                className={`absolute rounded-[10px] ${i === active ? 'bg-rose-soft' : 'bg-rose-mist'}`}
                 style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
               />
             ) : null,
@@ -332,117 +233,36 @@ export default function TabView(props: Props) {
             <span
               key={i}
               aria-hidden
-              className={`tabular absolute text-[10px] leading-none ${i === active ? 'text-brass' : 'text-faint'}`}
-              style={{ left: box.x + 3, top: box.y - 12 }}
+              className={`tabular absolute text-[11px] leading-none ${i === active ? 'font-semibold text-rose' : 'text-faint'}`}
+              style={{ left: box.x + 3, top: box.y - 13 }}
             >
               {tab.bars[i]!.number || '·'}
             </span>
           ))}
-          {spot && <Selected at={pixels(spot)} />}
+          {shownSpot && layout && <Selected at={pixelsOf(layout, tab, shownSpot)} />}
           <div ref={host} className="relative" />
           <div
             ref={cursor}
             aria-hidden
-            className="pointer-events-none absolute top-0 left-0 w-[2px] rounded-full bg-brass opacity-0"
+            className="pointer-events-none absolute top-0 left-0 w-[2.5px] rounded-full bg-rose-fill opacity-0"
           />
         </div>
       </div>
-    </section>
+      {editing && generated && (
+        <TabEditor tab={generated} spot={spot} onSelect={select} onClose={() => startEditing(false)} />
+      )}
+    </>
   );
 }
 
 function Selected({ at }: { at: { x: number; y: number; gap: number } | null }) {
   if (!at) return null;
-  const [width, height] = [at.gap * 1.7, at.gap * 1.25];
+  const [width, height] = [at.gap * 1.8, at.gap * 1.35];
   return (
     <div
       aria-hidden
-      className="absolute rounded-[3px] border border-corrected bg-corrected/20"
+      className="absolute rounded-[6px] border-2 border-rose bg-rose-soft"
       style={{ left: at.x - width / 2, top: at.y - height / 2, width, height }}
     />
-  );
-}
-
-function Source({ original: { source, clip, tab } }: { original: OriginalTab }) {
-  return (
-    <p className="truncate" title={`${clip}, licensed CC BY 4.0`}>
-      <span className="text-ink">Original tab</span> from {source}: {tab.notes} notes, recorded string by
-      string
-      {tab.left_out > 0 && (
-        <span title="Ornaments faster than a thirty-second note">, {tab.left_out} too fast to write</span>
-      )}
-    </p>
-  );
-}
-
-const READINGS: { id: TabReading; label: string; hint: string }[] = [
-  { id: 'combined', label: 'Combined', hint: 'Notes checked by two models' },
-  { id: 'guitab', label: 'Guitab only', hint: 'What Guitab hears, on the strings where it hears it' },
-  { id: 'reviewed', label: 'Reviewed', hint: 'With the changes of the AI review' },
-];
-
-function Legend({ tab }: { tab: TabAnalysis }) {
-  const quick = useApp((s) => s.stems?.run.model_id !== CLEANER);
-  const cleaner = useApp((s) => s.health?.models.find((m) => m.id === CLEANER));
-  const busy = useApp((s) => Object.values(s.jobs).some(isBusy));
-  const { makeTab, setCorrected, setTabReading } = useApp.getState();
-  const count = tab.corrections.length;
-  const reviewed = tab.reading === 'reviewed';
-  const pale = !reviewed && tab.second !== null && tab.sure < tab.notes;
-  const setup = describeSetup(tab.tuning_name, tab.capo);
-  const download = cleaner?.installed ? '' : ` (${Math.ceil((cleaner?.size_bytes ?? 0) / 1e6)} MB download)`;
-  const readings = READINGS.filter(
-    ({ id }) =>
-      id === 'combined' || (id === 'guitab' && tab.has_second) || (id === 'reviewed' && tab.has_review),
-  );
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      {readings.length > 1 && (
-        <div role="radiogroup" aria-label="Notes">
-          <Segments options={readings} value={tab.reading} onChange={(id) => void setTabReading(id)} />
-        </div>
-      )}
-      <p className="truncate">
-        {tab.notes} notes{setup && `, ${setup}`}
-        {tab.left_out > 0 && (
-          <span title="No hand can play them in this tuning, or they lie outside every bar">
-            , {tab.left_out} left out
-          </span>
-        )}
-        {pale && (
-          <>
-            . <span className="text-faint">Paler ones</span> are less certain
-          </>
-        )}
-        {reviewed && (
-          <>
-            . <span className="text-reviewed">Green</span>: AI review
-          </>
-        )}
-      </p>
-      {count > 0 && (
-        <button
-          type="button"
-          aria-pressed={tab.corrected}
-          title={tab.corrected ? 'Show what the models heard' : 'Show your corrections again'}
-          onClick={() => void setCorrected(!tab.corrected)}
-          className={`h-6 shrink-0 rounded-control px-2 transition-colors hover:bg-raised ${
-            tab.corrected ? 'text-corrected' : 'text-faint line-through'
-          }`}
-        >
-          {count} {count === 1 ? 'correction' : 'corrections'}
-        </button>
-      )}
-      {quick && cleaner && (
-        <Button
-          className="h-6 shrink-0 px-2 text-[12px]"
-          disabled={busy}
-          title={`This tab was made from a guitar that still contains other instruments. ${cleaner.name} isolates it better, in about a third of the song’s length${download}. Private use only: its licence is unclear.`}
-          onClick={() => void makeTab(CLEANER)}
-        >
-          {busy ? 'Working' : 'Make a better tab'}
-        </Button>
-      )}
-    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { RATE_STEP } from '@/features/player/Transport';
+import { RATE_STEP } from '@/features/player/PlayerDock';
 import { engine, useApp } from '@/store';
 
 export function useShortcuts() {
@@ -8,7 +8,7 @@ export function useShortcuts() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
       const target = event.target as HTMLElement;
-      if (target.matches('input:not([type=range]), textarea') || document.querySelector('dialog[open]'))
+      if (target.matches?.('input:not([type=range]), textarea, select') || document.querySelector('dialog[open]'))
         return;
       const app = useApp.getState();
       if (engine.state.status !== 'ready') return;

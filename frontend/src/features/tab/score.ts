@@ -1,16 +1,17 @@
 import * as alphaTab from '@coderline/alphatab';
 import bravura from '@coderline/alphatab/font/Bravura.woff2?url';
+import { token } from '@/ui/useScheme';
 import { columnTicks } from '@/music/corrections';
 import type { WrittenTab } from '@/api/types';
 
 /** The only file that knows alphaTab, besides the view that hosts it. Loaded when a tab is shown. */
 type Score = alphaTab.model.Score;
 
-const color = (r: number, g: number, b: number, a = 255) => new alphaTab.model.Color(r, g, b, a);
-const INK = color(239, 232, 220);
-const UNSURE = color(143, 133, 120);
-const REVIEWED = color(130, 196, 188); // --color-reviewed
-const CORRECTED = color(157, 188, 240); // --color-corrected
+/** A colour token as alphaTab wants it. */
+function color(name: string, alpha = 255): alphaTab.model.Color {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(token(name).slice(i, i + 2), 16));
+  return new alphaTab.model.Color(r!, g!, b!, alpha);
+}
 
 export function makeSettings(): alphaTab.Settings {
   const settings = new alphaTab.Settings();
@@ -37,13 +38,13 @@ export function makeSettings(): alphaTab.Settings {
     settings.notation.elements.set(element, false);
   }
   const look = settings.display.resources;
-  look.staffLineColor = color(74, 67, 61);
-  look.barSeparatorColor = color(110, 101, 92);
-  look.barNumberColor = color(143, 133, 120);
-  look.mainGlyphColor = INK;
-  look.secondaryGlyphColor = UNSURE;
-  look.scoreInfoColor = INK;
-  const chord = alphaTab.model.Font.withFamilyList(['Instrument Sans Variable', 'sans-serif'], 13);
+  look.staffLineColor = color('faint', 110);
+  look.barSeparatorColor = color('faint');
+  look.barNumberColor = color('faint');
+  look.mainGlyphColor = color('ink');
+  look.secondaryGlyphColor = color('faint');
+  look.scoreInfoColor = color('ink');
+  const chord = alphaTab.model.Font.withFamilyList(['-apple-system', 'sans-serif'], 13);
   chord.weight = alphaTab.model.FontWeight.Bold;
   look.elementFonts.set(alphaTab.NotationElement.EffectChordNames, chord);
   return settings;
@@ -54,6 +55,7 @@ export function readScore(tex: string, tab: WrittenTab, settings: alphaTab.Setti
   importer.initFromString(tex, settings);
   const score = importer.readScore();
   const bars = score.tracks[0]!.staves[0]!.bars;
+  const [corrected, reviewed, unsure] = [color('corrected'), color('reviewed'), color('faint')];
   tab.bars.forEach((bar, i) =>
     bar.content.forEach((column, j) => {
       const beat = bars[i]?.voices[0]!.beats[j];
@@ -62,11 +64,11 @@ export function readScore(tex: string, tab: WrittenTab, settings: alphaTab.Setti
         const ours = column.notes.find((n) => n.string === 7 - note.string);
         const shade =
           ours?.correction != null
-            ? CORRECTED
+            ? corrected
             : ours?.review
-              ? REVIEWED
+              ? reviewed
               : ours?.sure === false
-                ? UNSURE
+                ? unsure
                 : null;
         if (!shade) continue;
         note.style = new alphaTab.model.NoteStyle();

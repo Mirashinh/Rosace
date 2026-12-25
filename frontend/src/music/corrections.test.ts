@@ -3,6 +3,9 @@ import type { Correction, ModelRun, TabAnalysis, TabBeat, TabNote } from '@/api/
 import {
   changeString,
   changeTime,
+  copyBar,
+  moveNote,
+  pasteBar,
   neighbour,
   noteAt,
   removeNote,
@@ -123,6 +126,12 @@ describe('an edit', () => {
     expect(changeTime(tab(), on(1, 4, 1), true)).toBeNull(); // nothing to move
     expect(changeTime(tab(), on(1, 0, 1), false)?.spot).toEqual(on(1, 90));
   });
+  it('can carry a note to another string and moment at once', () => {
+    const moved = moveNote(tab(), on(4), on(5, 60));
+    expect(moved?.spot).toEqual(on(5, 60));
+    expect(only(moved)).toMatchObject({ pitch: 52, to_pitch: 52, to_string: 5, to_time: 1.25 });
+    expect(moveNote(tab(), on(4), on(3))).toBeNull(); // taken
+  });
   it('that changes nothing or is impossible is refused', () => {
     expect(setFret(tab(), on(4), 2)).toBeNull();
     expect(setFret(tab(), on(4), 20)).toBeNull();
@@ -148,5 +157,23 @@ describe('editing a corrected note again', () => {
     const now = tab([added], { correction: 0 });
     expect(only(changeTime(now, on(4), true))).toEqual({ ...added, time: 0.625 });
     expect(removeNote(now, on(4))?.corrections).toEqual([]);
+  });
+});
+
+describe('copying a bar', () => {
+  it('replaces what the other bar contains, and only that', () => {
+    const now = tab([{ time: 0.625, pitch: null, to_time: null, to_pitch: 60, to_string: 2 }]);
+    const list = pasteBar(now, 1, copyBar(now, 0));
+    // The correction in bar 1 stays, two notes of bar 2 go, and two notes of beat 2 arrive.
+    expect(list[0]).toBe(now.corrections[0]);
+    expect(list.filter((c) => c.to_pitch === null).map((c) => c.time)).toEqual([2, 2.167]);
+    expect(list.filter((c) => c.time === 2.5).map((c) => c.to_pitch)).toEqual([55, 52]);
+  });
+  it('forgets notes that were added to the replaced bar', () => {
+    const added: Correction = { time: 0.5, pitch: null, to_time: null, to_pitch: 52, to_string: 4 };
+    const now = tab([added], { correction: 0 });
+    expect(pasteBar(now, 0, { notes: [] })).toEqual([
+      { time: 0.51, pitch: 55, to_time: null, to_pitch: null, to_string: null },
+    ]);
   });
 });

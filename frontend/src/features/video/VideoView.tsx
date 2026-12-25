@@ -36,9 +36,9 @@ export function VideoView({ song }: { song: Song }) {
   });
 
   return (
-    <div className="group relative flex h-full items-center justify-center bg-black">
+    <div className="group relative flex h-full items-center justify-center overflow-hidden rounded-card bg-black">
       {failed ? (
-        <p className="max-w-[398px] px-8 py-16 text-center text-muted">
+        <p className="max-w-[398px] px-8 py-16 text-center text-white/70">
           The picture can’t be shown. The sound and the chords still work.
         </p>
       ) : (
@@ -52,10 +52,10 @@ export function VideoView({ song }: { song: Song }) {
           aria-label={`Video of ${song.title}`}
           onClick={togglePlay}
           onError={() => setFailed(true)}
-          className={`aspect-video w-full object-contain ${large ? 'max-h-[min(52vh,480px)]' : 'max-h-[224px]'}`}
+          className="h-full w-full object-contain"
         />
       )}
-      <div className="absolute top-1.5 right-1.5 flex gap-1 rounded-control bg-night/80 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+      <div className="absolute top-2 right-2 flex rounded-full bg-card/90 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
         <IconButton
           label={large ? 'Smaller video' : 'Larger video'}
           shortcut="V"

@@ -28,7 +28,7 @@ export function ReviewModule() {
             <X size={14} />
           </IconButton>
         ) : (
-          <Button className="h-7 px-2.5 text-[12px]" onClick={() => setAsking(true)}>
+          <Button size="small" onClick={() => setAsking(true)}>
             {status === 'paused' ? 'Go on' : status === 'done' ? 'Again' : 'Review'}
           </Button>
         )}

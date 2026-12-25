@@ -69,10 +69,10 @@ export function ChordGrid({ measures, chords, beats }: GridProps) {
     i <= Math.max(...selection);
 
   return (
-    <div className="min-h-0 flex-1 scroll-py-16 overflow-y-auto px-5 py-4">
+    <div className="@container min-h-0 flex-1 scroll-py-16 overflow-y-auto px-6 py-3">
       <div
         ref={grid}
-        className="grid grid-cols-[repeat(auto-fill,minmax(max(25%,148px),1fr))] border-t border-l border-line @min-[1180px]:grid-cols-8"
+        className="grid grid-cols-4 gap-2 @min-[1100px]:grid-cols-8"
       >
         {bars.map((bar, i) => (
           <BarCell
@@ -140,25 +140,29 @@ const BarCell = memo(
         onKeyDown={(event) => {
           if (event.key === 'Enter') useApp.getState().seek(bar.start);
         }}
-        className={`relative h-[74px] overflow-hidden border-r border-b border-line text-left transition-colors duration-75 ${
-          active ? 'bg-brass-dim' : inLoop ? 'bg-[#2a231a]' : 'hover:bg-surface'
+        className={`relative h-[78px] overflow-hidden rounded-[13px] text-left transition-colors duration-75 ${
+          active
+            ? 'bg-rose-fill text-on-rose'
+            : inLoop
+              ? 'bg-rose-soft'
+              : 'bg-card shadow-(--shadow-knob) hover:bg-rose-mist'
         }`}
       >
         <span
-          className={`tabular absolute top-1.5 left-2 text-[10px] leading-none ${active ? 'text-brass' : 'text-faint'}`}
+          className={`tabular absolute top-2 left-3 text-[11px] leading-none ${active ? 'opacity-75' : 'text-faint'}`}
         >
           {bar.number || '·'}
           {unusual && ` · ${bar.beats} ${bar.beats === 1 ? 'beat' : 'beats'}`}
         </span>
-        <span className={`absolute inset-x-2 flex h-7 ${strokes.length ? 'top-[21px]' : 'top-[26px]'}`}>
+        <span className={`absolute inset-x-3 flex h-7 ${strokes.length ? 'top-[22px]' : 'top-[27px]'}`}>
           {names.map(({ chord, offset, held }, i) => {
             const end = names[i + 1]?.offset ?? 1;
             return (
               <span
                 key={chord.start}
                 className={`overflow-hidden leading-7 font-semibold tracking-[-0.01em] ${
-                  crowded ? 'text-[14px]' : 'text-[20px]'
-                } ${held || !chord.root ? 'text-faint' : active ? 'text-ink' : ''}`}
+                  crowded ? 'text-[15px]' : 'text-[22px]'
+                } ${held || !chord.root ? (active ? 'opacity-60' : 'text-faint/70') : ''}`}
                 // Width follows duration, but a short chord still gets room for its name.
                 style={{ flex: `${end - offset} 1 0`, minWidth: 'fit-content', marginLeft: i ? 5 : `${offset * 100}%` }}
               >
@@ -167,7 +171,7 @@ const BarCell = memo(
             );
           })}
         </span>
-        <span aria-hidden className="absolute inset-x-2 top-[27px] h-6">
+        <span aria-hidden className="absolute inset-x-3 top-[28px] h-6">
           {bar.rests
             .filter((beat) => !taken.includes(beat))
             .map((beat) => (
@@ -177,9 +181,9 @@ const BarCell = memo(
         {strokes.map(({ stroke, offset }) => (
           <StrokeMark key={stroke.time} direction={stroke.direction} offset={offset} active={active} />
         ))}
-        <span aria-hidden className="absolute inset-x-2 bottom-2 flex gap-[3px]">
+        <span aria-hidden className="absolute inset-x-3 bottom-2.5 flex gap-1">
           {Array.from({ length: Math.min(bar.beats, 12) }, (_, i) => (
-            <span key={i} className={`h-[2px] flex-1 ${active ? 'bg-brass/60' : 'bg-line'}`} />
+            <span key={i} className={`h-[3px] flex-1 rounded-full ${active ? 'bg-white/45' : 'bg-raised'}`} />
           ))}
         </span>
       </button>
@@ -200,10 +204,10 @@ const spoken = (strokes: PlacedStroke[]) =>
 /** Between the chord names and the beats, at the moment of the stroke. */
 function StrokeMark(props: { direction: 'down' | 'up' | null; offset: number; active: boolean }) {
   return (
-    <span aria-hidden className="absolute inset-x-2 bottom-[12px] h-[10px]">
+    <span aria-hidden className="absolute inset-x-3 bottom-[15px] h-[10px]">
       <svg
         viewBox="0 0 7 10"
-        className={`absolute h-[10px] w-[7px] ${props.active ? 'text-ink' : 'text-muted'}`}
+        className={`absolute h-[10px] w-[7px] ${props.active ? '' : 'text-muted'}`}
         style={{ left: `${props.offset * 100}%` }}
       >
         {props.direction ? (
@@ -226,7 +230,7 @@ function QuarterRest({ left }: { left: string }) {
   return (
     <svg
       viewBox="0 0 46 120"
-      className="absolute h-6 -translate-x-1/2 fill-muted"
+      className="absolute h-6 -translate-x-1/2 fill-current opacity-50"
       style={{ left }}
     >
       <path d="M17 0 43 30C34 40 27 48 27 60c0 12 9 26 19 38-16-7-32-2-23 22C8 108-2 84 27 84L8 52c10-8 20-18 20-28C28 16 22 8 17 0Z" />

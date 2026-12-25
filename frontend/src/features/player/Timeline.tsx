@@ -1,19 +1,16 @@
 import { ZoomIn, ZoomOut } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import WaveSurfer from 'wavesurfer.js';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { LoopRange } from '@/audio/engine';
 import { useFrame } from '@/audio/usePosition';
 import { makeLoop, snapToBeat } from '@/music/time';
 import { IconButton } from '@/ui/controls';
 import { engine, useApp } from '@/store';
-import type { BeatEvent, ChordEvent, Measure } from '@/api/types';
+import type { BeatEvent, Measure } from '@/api/types';
 import {
-  CHORDS,
   drawTimeline,
   HEIGHT,
   readPalette,
   RULER,
-  WAVE,
   type Palette,
   type View,
 } from './draw';
@@ -28,25 +25,21 @@ type Drag =
   | { mode: 'edge'; fixed: number };
 
 /**
- * WaveSurfer draws the waveform and nothing else: it is never given audio and
- * never owns time. Markers, chords, loop and playhead are drawn on one canvas
- * above it, from the same frame clock as the rest of the app.
+ * The whole song at a glance: its sound, bars and loop, on one canvas that is drawn from the same
+ * frame clock as the rest of the app. Click to go somewhere, drag to loop.
  */
 export function Timeline() {
   const song = useApp((s) => s.song)!;
   const peaks = useApp((s) => s.peaks);
   const beats = useApp((s) => s.beats?.beats ?? (NONE as BeatEvent[]));
   const measures = useApp((s) => s.beats?.measures ?? (NONE as Measure[]));
-  const chords = useApp((s) => s.chords?.chords ?? (NONE as ChordEvent[]));
   const loop = useApp((s) => s.loop);
   const looping = useApp((s) => s.looping);
   const { seek, setLoop } = useApp.getState();
   const duration = song.duration;
 
   const box = useRef<HTMLDivElement>(null);
-  const waveBox = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const wave = useRef<WaveSurfer | null>(null);
   const palette = useRef<Palette | null>(null);
   const view = useRef<View>({ width: 1, scroll: 0, scale: 1, duration });
   const drag = useRef<Drag | null>(null);
@@ -55,27 +48,12 @@ export function Timeline() {
   const lastDrawn = useRef('');
   const userScrolledAt = useRef(0);
 
-  const channels = useMemo(() => {
-    if (!peaks) return null;
-    const count = peaks.length / 2;
-    const low = new Float32Array(count);
-    const high = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      low[i] = peaks[i * 2]! / 127;
-      high[i] = peaks[i * 2 + 1]! / 127;
-    }
-    return [high, low];
-  }, [peaks]);
-
   const setView = (scale: number, scroll: number) => {
     const { width } = view.current;
     const fit = width / duration;
     const next = Math.min(Math.max(scale, fit), Math.max(MAX_SCALE, fit));
     const maxScroll = Math.max(next * duration - width, 0);
-    const changed = next !== view.current.scale;
     view.current = { width, duration, scale: next, scroll: Math.min(Math.max(scroll, 0), maxScroll) };
-    if (changed) wave.current?.zoom(next);
-    wave.current?.setScroll(view.current.scroll);
     setZoomed(next > fit * 1.001);
     lastDrawn.current = '';
   };
@@ -91,34 +69,7 @@ export function Timeline() {
   };
 
   useEffect(() => {
-    if (!channels || !waveBox.current) return;
-    const css = getComputedStyle(document.documentElement);
-    const instance = WaveSurfer.create({
-      container: waveBox.current,
-      height: WAVE,
-      peaks: channels,
-      duration,
-      waveColor: css.getPropertyValue('--color-wave').trim(),
-      progressColor: css.getPropertyValue('--color-wave').trim(),
-      cursorWidth: 0,
-      interact: false,
-      autoScroll: false,
-      autoCenter: false,
-      hideScrollbar: true,
-      minPxPerSec: view.current.scale,
-    });
-    wave.current = instance;
-    const align = () => instance.setScroll(view.current.scroll);
-    instance.on('redrawcomplete', align);
-    return () => {
-      wave.current = null;
-      instance.destroy();
-    };
-  }, [channels, duration]);
-
-  useEffect(() => {
     palette.current = readPalette();
-    void document.fonts.ready.then(() => (lastDrawn.current = ''));
     const element = box.current!;
     const resize = () => {
       const width = element.clientWidth;
@@ -169,13 +120,13 @@ export function Timeline() {
     drawTimeline(
       context,
       view.current,
-      { beats, measures, chords, loop: shown, looping: looping || draft !== null, position },
+      { beats, measures, peaks, loop: shown, looping: looping || draft !== null, position },
       palette.current,
     );
   });
   useEffect(() => {
     lastDrawn.current = '';
-  }, [beats, measures, chords]);
+  }, [beats, measures, peaks]);
 
   /** Turn the page when the playhead leaves the view, unless you just scrolled away. */
   const follow = (position: number) => {
@@ -254,7 +205,7 @@ export function Timeline() {
   };
 
   return (
-    <section aria-label="Timeline" className="relative shrink-0 border-b border-line bg-surface">
+    <section aria-label="Timeline" className="group relative">
       <div
         ref={box}
         className="relative touch-none"
@@ -267,18 +218,13 @@ export function Timeline() {
           setDraft(null);
         }}
       >
-        <div
-          ref={waveBox}
-          className="pointer-events-none absolute inset-x-0 isolate"
-          style={{ top: RULER + CHORDS, height: WAVE }}
-        />
         <canvas
           ref={canvas}
           aria-hidden
           className="pointer-events-none absolute inset-0 h-full w-full"
         />
       </div>
-      <div className="absolute right-2 bottom-3 flex rounded-control bg-surface/85">
+      <div className="absolute right-2 bottom-2 flex rounded-full bg-card/90 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
         <IconButton label="Zoom out" disabled={!zoomed} onClick={() => zoomBy(1 / 1.6)}>
           <ZoomOut size={15} />
         </IconButton>
