@@ -1,8 +1,8 @@
 import type { Note } from '../audio/engine';
-import type { TabAnalysis } from '../types/music';
+import type { WrittenTab } from '../types/music';
 
 /** What the written tab sounds like. A tied note is one longer note. */
-export function tabNotes(tab: TabAnalysis): Note[] {
+export function tabNotes(tab: WrittenTab): Note[] {
   const notes: Note[] = [];
   const last = new Map<number, Note>(); // string -> the note on it
   for (const bar of tab.bars) {

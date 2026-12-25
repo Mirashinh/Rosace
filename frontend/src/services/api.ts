@@ -6,6 +6,7 @@ import type {
   Correction,
   Health,
   Job,
+  OriginalTab,
   ChordLevel,
   ReviewModel,
   ReviewState,
@@ -115,6 +116,7 @@ export const api = {
     request<TabAnalysis | null>(
       `/songs/${id}/tab?steady=${steady}&reading=${reading}&corrected=${corrected}`,
     ),
+  original: (id: string) => request<OriginalTab | null>(`/songs/${id}/original`),
   /** Replaces all corrections, and answers with the tab that follows. */
   correct: (id: string, steady: boolean, reading: TabReading, corrections: Correction[]) =>
     request<TabAnalysis | null>(

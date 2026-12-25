@@ -1,5 +1,5 @@
 import { chordName } from './chords';
-import type { ChordEvent, Stroke, TabAnalysis, TabBeat } from '../types/music';
+import type { ChordEvent, Stroke, WrittenTab, TabBeat } from '../types/music';
 
 interface Strokes {
   /** From strokesOnTab. */
@@ -10,7 +10,7 @@ interface Strokes {
 
 /** alphaTex is alphaTab's text format. Writing it keeps our own types free of theirs. */
 export function toAlphaTex(
-  tab: TabAnalysis,
+  tab: WrittenTab,
   chords: ChordEvent[],
   about: { title: string; artist: string | null },
   strokes?: Strokes,
@@ -66,7 +66,7 @@ const plain = (name: string) => name.replace(/♯/g, '#').replace(/♭/g, 'b');
 
 const quote = (text: string) => `"${text.replace(/["\\\n\r]/g, "'")}"`;
 
-function typicalTempo(tab: TabAnalysis): number {
+function typicalTempo(tab: WrittenTab): number {
   const tempos = tab.bars
     .filter((bar) => bar.end > bar.start)
     .map((bar) => (60 * bar.beats) / (bar.end - bar.start))
@@ -75,7 +75,7 @@ function typicalTempo(tab: TabAnalysis): number {
 }
 
 /** Each chord goes above the column nearest to where it starts: "bar.column" -> name. */
-function chordNames(tab: TabAnalysis, chords: ChordEvent[]): Map<string, string> {
+function chordNames(tab: WrittenTab, chords: ChordEvent[]): Map<string, string> {
   const columns = tab.bars.flatMap((bar, i) =>
     bar.content.map((beat, j) => ({ key: `${i}.${j}`, start: beat.start })),
   );

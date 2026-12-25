@@ -1,5 +1,5 @@
 import { indexAt } from './time';
-import type { BeatEvent, Measure, Stroke, TabAnalysis } from '../types/music';
+import type { BeatEvent, Measure, Stroke, WrittenTab } from '../types/music';
 
 const EARLY = 0.04; // seconds that a stroke on the 1 may come before the bar line, as in strums.py
 const NEAR = 0.12; // seconds between a stroke and the column of the tab it belongs to
@@ -34,7 +34,7 @@ export function strokesInBars(
 }
 
 /** The column of the tab that each stroke strikes: "bar.column" -> stroke. */
-export function strokesOnTab(tab: TabAnalysis, strokes: Stroke[]): Map<string, Stroke> {
+export function strokesOnTab(tab: WrittenTab, strokes: Stroke[]): Map<string, Stroke> {
   const columns = tab.bars.flatMap((bar, i) =>
     bar.content.flatMap((beat, j) =>
       beat.notes.some((note) => !note.tied) ? [{ key: `${i}.${j}`, start: beat.start }] : [],

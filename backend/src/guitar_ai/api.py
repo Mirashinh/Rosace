@@ -37,6 +37,7 @@ from .schemas import (
     ImportResult,
     Job,
     ModelInfo,
+    OriginalTab,
     ReviewModel,
     ReviewRequest,
     ReviewState,
@@ -214,6 +215,13 @@ def song_tab(
 ) -> TabAnalysis | None:
     """Needs beats, separated instruments and Guitab. None until all three are there."""
     return s.store.tab(s.library.get(song_id), steady, reading, corrected)
+
+
+@router.get("/songs/{song_id}/original")
+def song_original(s: S, song_id: str) -> OriginalTab | None:
+    """The real tab, if this recording belongs to GuitarSet. Needs no analysis."""
+    song = s.library.get(song_id)
+    return s.store.originals.of(song, s.library.audio_path(song.id))
 
 
 @router.put("/songs/{song_id}/corrections")

@@ -1,4 +1,4 @@
-import type { Correction, TabAnalysis, TabBeat, TabNote } from '../types/music';
+import type { Correction, TabAnalysis, TabBeat, TabNote, WrittenTab } from '../types/music';
 
 /** A place on the tab: a bar (index), a moment in it (24 ticks per beat) and a string (1 is the high E). */
 export interface Spot {
@@ -10,7 +10,7 @@ export interface Spot {
 /** The corrections after an edit, and where the edited note is now. Null: that can't be done. */
 export type Edited = { corrections: Correction[]; spot: Spot } | null;
 
-type Bar = TabAnalysis['bars'][number];
+type Bar = WrittenTab['bars'][number];
 
 const BEAT = 24;
 const HIGHEST_FRET = 19;

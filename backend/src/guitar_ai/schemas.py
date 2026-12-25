@@ -198,15 +198,30 @@ class TabBar(BaseModel):
     content: list[TabBeat]
 
 
-class TabAnalysis(BaseModel):
-    reading: TabReading
+class WrittenTab(BaseModel):
     bars: list[TabBar]
     notes: int
-    sure: int
     left_out: int  # impossible to play in this tuning, or outside every bar
     tuning: list[int]  # MIDI pitch of the open strings without capo, high E first
     tuning_name: TuningName  # also says what "auto" found
     capo: int  # frets are counted from here
+
+
+class OriginalTab(BaseModel):
+    """What was really played, from a data set that has this very recording. No model made it."""
+
+    source: str
+    clip: str  # its name there
+    likeness: float  # share of equal bits in the fingerprints; 0.5 is chance
+    tab: WrittenTab
+    chords: list[ChordEvent]
+
+
+class TabAnalysis(WrittenTab):
+    """What the models heard."""
+
+    reading: TabReading
+    sure: int
     run: ModelRun
     second: ModelRun | None  # the second opinion, if it was used
     has_second: bool  # whether there is one to use

@@ -1,7 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import bravura from '@coderline/alphatab/font/Bravura.woff2?url';
 import { columnTicks } from '../../lib/corrections';
-import type { TabAnalysis } from '../../types/music';
+import type { WrittenTab } from '../../types/music';
 
 /** The only file that knows alphaTab, besides the view that hosts it. Loaded when a tab is shown. */
 type Score = alphaTab.model.Score;
@@ -49,7 +49,7 @@ export function makeSettings(): alphaTab.Settings {
   return settings;
 }
 
-export function readScore(tex: string, tab: TabAnalysis, settings: alphaTab.Settings): Score {
+export function readScore(tex: string, tab: WrittenTab, settings: alphaTab.Settings): Score {
   const importer = new alphaTab.importer.AlphaTexImporter();
   importer.initFromString(tex, settings);
   const score = importer.readScore();
@@ -107,7 +107,7 @@ export interface Strings {
 }
 
 /** Called after drawing: the places of all columns, and the box of every bar. */
-export function readLayout(api: alphaTab.AlphaTabApi, score: Score, tab: TabAnalysis) {
+export function readLayout(api: alphaTab.AlphaTabApi, score: Score, tab: WrittenTab) {
   const lookup = api.boundsLookup;
   const bars = score.tracks[0]!.staves[0]!.bars;
   const places: Place[] = [];

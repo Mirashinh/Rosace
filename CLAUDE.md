@@ -51,6 +51,9 @@ the real library is never touched.
   have its key as upstream; changing separator swaps or hides them (`analysis/jobs.py`).
 - **An AI review is a list of edits on one exact draft** (`review/edits.py`). It never changes the draft,
   every answer is untrusted, and what a hand cannot play is refused. A changed draft hides it.
+- **Corrections by the owner** (`analysis/corrections.py`) are seconds and pitches, never places in a draft. They
+  come last and must survive any change of the tab. A correction never removes a note on another string.
+- **An original tab** (`analysis/originals.py`) was measured, not generated. It never mixes with a generated tab.
 - **Tuning and capo belong to the song** (SQLite). They never run a model. Frets count from the capo.
 - **Database changes need a migration** in `db.py`: existing libraries must open unchanged.
 - **alphaTab only draws.** It gets alphaTex (`lib/alphatex.ts`); its player stays disabled.

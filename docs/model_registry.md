@@ -86,3 +86,12 @@ Basic Pitch 0.4.0 (Spotify, Apache 2.0) served as an independent referee.
 | Weights licence | CC BY-NC-SA 4.0, inherited from E25; MUSDB18 is non-commercial as well |
 | Trained on | GuitarSet, ChoraleBricks, QuartSet, BabySlakh (all CC BY 4.0), MUSDB18 (non-commercial) |
 | Result | +1.3% where +10% was asked: see [benchmarks.md](benchmarks.md) |
+
+## Data that ships with the app
+
+| | GuitarSet 1.1.0 |
+|---|---|
+| Purpose | The original tab of its 360 recordings, shown when one of them is imported |
+| Source | [Zenodo 3371780](https://zenodo.org/records/3371780), Xi et al., ISMIR 2018 |
+| Licence | CC BY 4.0: name the source, as `backend/src/guitar_ai/guitarset/README.md` does |
+| Contents | Notes, chords, tempo and fingerprints; no audio. Made by `scripts/build_guitarset.py` |

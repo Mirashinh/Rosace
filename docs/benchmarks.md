@@ -451,3 +451,21 @@ Most of the difference with the app comes from the threshold, not from the train
 Limits: the bands are not playing with the guitar, although key and tempo were matched for about 70% of the
 mixes. GuitarSet is one acoustic guitar. Demucs learned from MUSDB18's training songs, so its separation of
 training and validation bands is probably better than on an unknown song.
+
+## Recognising GuitarSet (2026-12-25)
+`analysis/originals.py`, on copies as 96 kbit/s MP3, a third of them without their first 0.4 or 1.3 seconds.
+
+| | Result |
+|---|---|
+| Clips recognised | 360 of 360, no wrong ones |
+| Lowest likeness of a right match | 0.942 |
+| Highest likeness of a wrong clip, in an earlier test at 64 kbit/s | 0.590 |
+| Error of the measured time shift | at most 5 ms |
+| Pieces of 30 s from the owner's songs taken for a clip | 0 of 35 |
+| Time | 0.1 to 0.2 s, only for recordings under 51 s |
+
+As a tab, 62,267 of the 62,476 labelled notes are written; the rest are ornaments on a string that is
+already in use at that place. Notes stand 20 ms (median) from where they were played, 89 ms at most.
+
+One clip (`02_Rock1-90-C#_comp`) also got a generated quick tab, as a first look and not as a benchmark:
+173 of 227 notes found, 159 of them on the right string, and 19 notes that were not played.

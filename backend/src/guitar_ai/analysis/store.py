@@ -47,6 +47,7 @@ from ..schemas import (
 from .chords import build_chords, count_raw
 from .corrections import Corrections, correct
 from .measures import build_beats, build_measures, build_tempo, estimate_meter
+from .originals import Originals
 from .steady import SteadyBeats, steady_beats
 from .strums import find_strokes, read_strums
 from .tab import Arrangement, arrange, combine, find_neck, write_tab
@@ -172,6 +173,7 @@ class AnalysisStore:
         self.db = db
         self.reviews = Archive(db)
         self.corrections = Corrections(db)
+        self.originals = Originals(db)
 
     def folder(self, run_id: str) -> Path:
         return self.settings.analysis_dir / run_id

@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # An AI review of one draft of a tab, and what it changed in each passage.
 REVIEWS = (
@@ -42,6 +42,17 @@ CREATE TABLE corrections (
     song_id TEXT PRIMARY KEY REFERENCES songs (id) ON DELETE CASCADE,
     notes TEXT NOT NULL,
     updated_at REAL NOT NULL
+);
+"""
+
+# Which songs are recordings of a data set with a known tab. No clip: looked, and it is none.
+ORIGINALS = """
+CREATE TABLE originals (
+    song_id TEXT PRIMARY KEY REFERENCES songs (id) ON DELETE CASCADE,
+    clip TEXT,
+    later REAL,
+    likeness REAL,
+    checked_at REAL NOT NULL
 );
 """
 
@@ -97,6 +108,7 @@ CREATE TABLE jobs (
 """
     + "".join(REVIEWS)
     + CORRECTIONS
+    + ORIGINALS
 )
 
 # How to bring an older library up to date: version found -> statements.
@@ -111,6 +123,7 @@ MIGRATIONS = {
     ],
     3: REVIEWS,
     4: [CORRECTIONS],
+    5: [ORIGINALS],
 }
 
 

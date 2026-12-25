@@ -256,3 +256,17 @@ click away, and a review keeps seeing the draft without corrections.
 
 The browser sends the whole list each time. So undo is simply the previous list, and a half-saved
 state cannot exist. New notes land on sixteenths, or on thirds where the beat already is a triplet.
+
+### 39. Recordings of GuitarSet show their original tab
+The owner asked for real tabs instead of generated ones where they exist. GuitarSet knows every string
+and fret of its 360 clips, so its labels ship with the app (1.4 MB, CC BY 4.0). They are improvised
+clips of 14 to 46 seconds and **contain no known song**, so ordinary music never matches.
+
+The original tab is a separate thing, not another reading of the generated one: another route, another
+type, no models, no corrections. It is shown first and needs no analysis. "Generated" is one click away,
+which also makes a clip a fair test of the models: here the right answer is known.
+
+A clip is recognised by an audio fingerprint, not by its file name or a hash of the file, so a converted or
+trimmed copy works too. Comparing the sound with the labels alone needed no stored sound, but confused
+7 of 360 clips, and a wrong "original" is worse than none. The threshold of 0.72 equal bits lies far from
+both sides ([benchmarks](benchmarks.md)).

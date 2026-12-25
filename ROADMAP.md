@@ -58,7 +58,7 @@
 - [x] Sign in with ChatGPT as documented, tokens in the Keychain, everything off by default
 - [x] Passages of 15 s, asked twice; strict checks; stored apart from the draft; stop and go on
 - [x] A readable picture of the guitar's sound, checked with known notes
-- [ ] First sign-in and first review with a real account: only a stand-in for OpenAI was used so far
+- [x] First sign-in and first review with a real account
 - [ ] Find out whether it improves tabs, by ear and on a guitar whose notes are known
 
 ## Waiting for a real recording
@@ -73,6 +73,7 @@
 
 ## Next: Milestone 6, intelligent correction
 - [x] Correct notes by hand: fret, string, time, add, remove, undo; kept through every change of the tab
+- [x] Original tabs for recordings of GuitarSet, apart from the generated tab
 - [ ] Alternative fingerings; a personal fingering style
 - [x] Fine-tune Guitab on separated guitars: +1.3%, not worth using (docs/benchmarks.md)
 - [ ] Consensus between models, only after each one's quality is known

@@ -149,8 +149,7 @@ export interface TabBeat {
  */
 export type TabReading = 'combined' | 'guitab' | 'reviewed';
 
-export interface TabAnalysis {
-  reading: TabReading;
+export interface WrittenTab {
   bars: {
     number: number;
     start: number;
@@ -161,12 +160,26 @@ export interface TabAnalysis {
     content: TabBeat[];
   }[];
   notes: number;
-  sure: number;
   left_out: number;
   /** MIDI pitch of the open strings without capo, high E first. */
   tuning: number[];
   tuning_name: TuningName;
   capo: number;
+}
+
+/** What was really played, from a data set that has this very recording. No model made it. */
+export interface OriginalTab {
+  source: string;
+  clip: string;
+  likeness: number;
+  tab: WrittenTab;
+  chords: ChordEvent[];
+}
+
+/** What the models heard. */
+export interface TabAnalysis extends WrittenTab {
+  reading: TabReading;
+  sure: number;
   run: ModelRun;
   second: ModelRun | null;
   has_second: boolean;

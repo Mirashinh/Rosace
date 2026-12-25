@@ -22,7 +22,9 @@ import type {
   Correction,
   Health,
   Job,
+  OriginalTab,
   ChordLevel,
+  Measure,
   ReviewState,
   Song,
   StemAnalysis,
@@ -30,6 +32,7 @@ import type {
   StrumAnalysis,
   TabAnalysis,
   TabReading,
+  WrittenTab,
 } from '../types/music';
 import { api, type ReviewOptions, type SongChange } from './api';
 
@@ -112,6 +115,9 @@ interface AppState extends Preferences {
   /** Null while not separated, and when the recording has hardly any guitar. */
   guitarPeaks: Int8Array | null;
   tab: TabAnalysis | null;
+  /** The real tab, if this recording belongs to a data set that has one. Never mixed with `tab`. */
+  original: OriginalTab | null;
+  showOriginal: boolean;
   /** Whether the tab shows the corrections, or what the models heard. */
   corrected: boolean;
   /** Earlier and undone lists of corrections, since this song was opened. */
@@ -179,6 +185,7 @@ interface AppState extends Preferences {
   correct(change: (tab: TabAnalysis) => Correction[] | null, join?: boolean): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
+  setShowOriginal(show: boolean): void;
   setShowStrums(show: boolean): void;
   loadAccount(): Promise<void>;
   /** Opens the browser. Without an account, another one is added. */
@@ -377,6 +384,8 @@ export const useApp = create<AppState>()((set, get) => {
     stems: null,
     guitarPeaks: null,
     tab: null,
+    original: null,
+    showOriginal: true,
     corrected: true,
     undoable: [],
     redoable: [],
@@ -397,8 +406,10 @@ export const useApp = create<AppState>()((set, get) => {
       engine.setMasterGain(get().volume ** 2);
       engine.setClickGain(get().clickVolume ** 2);
       engine.setNoteGain(get().tabVolume ** 2);
-      const stopNotes = useApp.subscribe(({ tab, hearTab }, before) => {
-        if (tab === before.tab && hearTab === before.hearTab) return;
+      const stopNotes = useApp.subscribe((state, before) => {
+        const { hearTab } = state;
+        const tab = shownTab(state);
+        if (tab === shownTab(before) && hearTab === before.hearTab) return;
         engine.setNotes(hearTab && tab ? tabNotes(tab) : []);
       });
       const stopClicks = useApp.subscribe((state, before) => {
@@ -541,6 +552,8 @@ export const useApp = create<AppState>()((set, get) => {
         stems: null,
         guitarPeaks: null,
         tab: null,
+        original: null,
+        showOriginal: true,
         corrected: true,
         undoable: [],
         redoable: [],
@@ -562,6 +575,10 @@ export const useApp = create<AppState>()((set, get) => {
           loadResult('stems'),
           loadResult('tab'),
           loadResult('strums'),
+          forSong(api.original, (original) => {
+            // Somebody who opens such a recording wants to see its tab.
+            if (original) set({ original, view: get().view === 'chords' ? 'tabs' : get().view });
+          }),
           refreshJobs(),
           api.open(id),
         ]);
@@ -594,7 +611,8 @@ export const useApp = create<AppState>()((set, get) => {
           loading?.abort();
           await engine.load([]);
           set({ song: null, lastSongId: null, peaks: null, beats: null, chords: null });
-          set({ stems: null, guitarPeaks: null, tab: null, strums: null, review: null });
+          set({ stems: null, guitarPeaks: null, tab: null, original: null });
+          set({ strums: null, review: null });
           set({ jobs: {}, mix: FULL_MIX, mixing: 'off' });
         }
         set({ songs: get().songs.filter((s) => s.id !== id) });
@@ -617,11 +635,10 @@ export const useApp = create<AppState>()((set, get) => {
       engine.seek(time);
     },
     previousBar() {
-      get().seek(previousPosition(engine.position(), get().beats?.measures ?? [], get().rate));
+      get().seek(previousPosition(engine.position(), barsOf(get()), get().rate));
     },
     nextBar() {
-      const measures = get().beats?.measures ?? [];
-      get().seek(nextPosition(engine.position(), measures, engine.state.duration));
+      get().seek(nextPosition(engine.position(), barsOf(get()), engine.state.duration));
     },
     setRate(value) {
       const rate = Math.round(Math.min(Math.max(value, MIN_RATE), MAX_RATE) * 100) / 100;
@@ -655,14 +672,14 @@ export const useApp = create<AppState>()((set, get) => {
       if (next) get().setLoop(next);
     },
     toggleLoop() {
-      const { loop, looping, beats, audio } = get();
+      const { loop, looping, audio } = get();
       if (loop) {
         engine.setLoop(looping ? null : loop);
         set({ looping: !looping });
         return;
       }
       const now = engine.position();
-      const bar = beats?.measures.findLast((m) => m.start <= now);
+      const bar = barsOf(get()).findLast((m) => m.start <= now);
       get().setLoop(bar ? { start: bar.start, end: bar.end } : makeLoop(now, now + 4, audio.duration));
     },
 
@@ -707,7 +724,7 @@ export const useApp = create<AppState>()((set, get) => {
     setView: (view) => set({ view }),
     setTabZoom: (tabZoom) => set({ tabZoom }),
     toggleHearTab() {
-      if (get().tab) set({ hearTab: !get().hearTab });
+      if (shownTab(get())) set({ hearTab: !get().hearTab });
       else get().notify('There is no tab to hear yet. Make one first.');
     },
     setTabVolume(tabVolume) {
@@ -754,6 +771,7 @@ export const useApp = create<AppState>()((set, get) => {
         const history = { undoable: [...undoable, tab.corrections], redoable: redoable.slice(0, -1) };
         return { list, history };
       }),
+    setShowOriginal: (showOriginal) => set({ showOriginal }),
     setShowStrums: (showStrums) => set({ showStrums }),
     loadAccount: () => account(api.chatgpt),
     signIn: (id) => account(() => api.signIn(id)),
@@ -811,5 +829,14 @@ export const useApp = create<AppState>()((set, get) => {
     setVideoSize: (videoSize) => set({ videoSize }),
   };
 });
+
+/** The tab in view: the original if there is one, unless somebody asked for the generated one. */
+export const shownTab = (state: AppState): WrittenTab | null =>
+  state.showOriginal && state.original ? state.original.tab : state.tab;
+
+const NO_BARS: Measure[] = [];
+/** The detected bars, or those of the original tab if the song was not analyzed. */
+const barsOf = ({ beats, original }: AppState): Measure[] =>
+  beats?.measures ?? original?.tab.bars ?? NO_BARS;
 
 export const isBusy = (job?: Job) => job?.status === 'queued' || job?.status === 'running';

@@ -69,6 +69,9 @@ The tuning and the capo are columns of the song. They only decide where a note i
 them recomputes the tab and never runs a model. `strums.py` finds strokes in Klangio's scores and
 keeps those in bars where the notes of the tab form full chords.
 
+Corrections by hand (`corrections.py`) come last, on a copy. A song from GuitarSet also has an original
+tab (`originals.py`, `fingerprint.py`). It takes none of these steps and is never mixed with this one.
+
 alphaTab reports where it drew each column. `TabView` moves its own cursor there from the audio
 clock, like everything else that moves. `audio/overlay.ts` can play the written notes on that clock.
 

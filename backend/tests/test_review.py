@@ -757,7 +757,10 @@ def test_older_libraries_open_unchanged(tmp_path):
     path = tmp_path / "old.db"
     with sqlite3.connect(path) as raw:
         raw.executescript(db.SCHEMA)
-        raw.executescript("DROP TABLE corrections; DROP TABLE review_passages; DROP TABLE reviews;")
+        raw.executescript(
+            "DROP TABLE originals; DROP TABLE corrections;"
+            "DROP TABLE review_passages; DROP TABLE reviews;"
+        )
         raw.execute("PRAGMA user_version = 3")
         raw.execute(
             "INSERT INTO songs (id, source_hash, title, original_filename, format, sample_rate,"

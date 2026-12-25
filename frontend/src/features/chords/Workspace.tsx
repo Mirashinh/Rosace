@@ -23,6 +23,11 @@ const VIEWS: { id: View; label: string; hint: string }[] = [
 // alphaTab is large, so it is only fetched when a tab is shown.
 const TabView = lazy(() => import('../tab/TabView'));
 
+const SOURCES: { id: 'original' | 'generated'; label: string; hint: string }[] = [
+  { id: 'original', label: 'Original', hint: 'What was really played, from the data set of this recording' },
+  { id: 'generated', label: 'Generated', hint: 'What the models hear, with mistakes' },
+];
+
 const NO_CHORDS: ChordEvent[] = [];
 const NO_BEATS: BeatEvent[] = [];
 
@@ -48,7 +53,10 @@ export function Workspace() {
   );
   const view = useApp((s) => s.view);
   const tab = useApp((s) => s.tab);
-  if (!beats && !chords) {
+  const original = useApp((s) => s.original);
+  const showOriginal = useApp((s) => s.showOriginal);
+  const analyzed = beats || chords;
+  if (!analyzed && !original) {
     return (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {top}
@@ -62,13 +70,24 @@ export function Workspace() {
       <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-3 text-[12px] text-muted">
         <Summary />
         <div className="flex items-center gap-4">
+          {original && view !== 'chords' && (
+            <div role="radiogroup" aria-label="Which tab">
+              <Segments
+                options={SOURCES}
+                value={showOriginal ? 'original' : 'generated'}
+                onChange={(id) => useApp.getState().setShowOriginal(id === 'original')}
+              />
+            </div>
+          )}
           {chords && <LevelControl />}
           <ViewControl />
         </div>
       </div>
       {view !== 'tabs' && (
         <div className={`flex min-h-0 flex-col ${view === 'both' ? 'flex-[2]' : 'flex-1'}`}>
-          {beats && beats.measures.length > 0 ? (
+          {!analyzed ? (
+            <AnalyzePrompt />
+          ) : beats && beats.measures.length > 0 ? (
             <ChordGrid measures={beats.measures} chords={chordItems} beats={beats.beats} />
           ) : (
             <ChordGrid measures={loose} chords={chordItems} beats={NO_BEATS} />
@@ -79,9 +98,13 @@ export function Workspace() {
         <div
           className={`flex min-h-0 flex-col ${view === 'both' ? 'flex-[3] border-t border-line' : 'flex-1'}`}
         >
-          {tab ? (
+          {original && showOriginal ? (
             <Suspense fallback={null}>
-              <TabView tab={tab} />
+              <TabView key="original" original={original} />
+            </Suspense>
+          ) : tab ? (
+            <Suspense fallback={null}>
+              <TabView key="generated" generated={tab} />
             </Suspense>
           ) : (
             <TabPrompt />
@@ -100,6 +123,7 @@ function asMeasures(chords: ChordEvent[]): Measure[] {
 function Summary() {
   const beats = useApp((s) => s.beats);
   const chords = useApp((s) => s.chords);
+  if (!beats && !chords) return <p className="truncate">Not analyzed yet</p>;
   const parts = [];
   if (beats) {
     const bars = beats.measures.filter((m) => m.number > 0).length;

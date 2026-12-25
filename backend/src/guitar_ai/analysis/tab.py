@@ -250,9 +250,12 @@ def _allowed_steps(beats: list[tuple[list[Heard], float, float]]) -> dict[int, f
 
 
 def quantize(
-    notes: list[Heard], measures: list[Measure], beats: np.ndarray
+    notes: list[Heard], measures: list[Measure], beats: np.ndarray, by_string: bool = False
 ) -> tuple[list[Group], int]:
-    """Groups in time order, and how many notes lie outside every bar."""
+    """Groups in time order, and how many notes lie outside every bar.
+
+    One place holds a pitch once. ``by_string``: if the strings are known, it holds a string once.
+    """
     if measures:  # a song often starts a moment before its first detected beat
         first = measures[0]
         early = first.start - (first.end - first.start) / first.beats / 2
@@ -275,7 +278,14 @@ def quantize(
                 last = index + 1 == len(measures)
                 bar, tick = (index, length - TICKS // 4) if last else (index + 1, 0)
             group = groups.setdefault((bar, tick), Group(bar, tick, []))
-            same = next((n for n in group.notes if n.pitch == note.pitch), None)
+            same = next(
+                (
+                    n
+                    for n in group.notes
+                    if (n.string == note.string if by_string else n.pitch == note.pitch)
+                ),
+                None,
+            )
             if same is None:
                 group.notes.append(note)
             elif note.sure and not same.sure:

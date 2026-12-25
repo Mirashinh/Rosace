@@ -48,6 +48,9 @@ models; after that, everything except YouTube links works offline.
 - **Correct notes** with the pencil above the tab, or **E**. Click a note or a free place on a string and
   type its fret. Arrows move the selection; with ⌥ they move the note. ⌫ removes, ⌘Z undoes. Corrected
   notes are blue. They are saved as you go, and stay when you change the tuning or make a new tab.
+- If a recording comes from [GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0), the app recognises it
+  and shows its **Original** tab, apart from the **Generated** one. GuitarSet has 360 short improvised clips
+  and no known songs.
 - Settings lists all keyboard shortcuts.
 
 Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions. The
