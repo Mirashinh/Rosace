@@ -201,3 +201,38 @@ much as its best other one, or the open strings of a lowered guitar would never 
 
 There are no chord shapes for open tunings: our table only has standard ones, and a wrong shape is worse
 than none. Tunings that raise a string, and changes within a song, are not covered.
+
+### 33. GAPS is not part of the app
+The note detector of yt-guitar-tabs is the best single model measured here, but adding it did not give
+fewer missing *and* fewer wrong notes on every recording ([benchmarks](benchmarks.md)). It would also
+be a third network, with 23 s per song. The owner decides by ear between two listening files. If the
+new one wins, the rule for a clean guitar is ready: keep every note, unless GAPS hears no trace of it.
+
+### 34. An AI may review a tab, with the owner's own ChatGPT plan
+The owner asked for it. It uses OpenAI's
+[documented sign-in for locally hosted apps](https://developers.openai.com/siwc/token-sharing-open-source),
+so there is no API key and no separate bill. That route accepts text and pictures but **no audio**:
+the model sees the recording and never hears it. yt-guitar-tabs sends audio through a paid service, so
+its review could not be copied. **Nobody has measured whether this one improves a tab.**
+
+The reviewer sits behind a small interface (`review/reviewer.py`), so a provider that accepts audio
+could be added. The picture has one row per semitone. It combines a long window, which separates
+pitches, with a short one, which separates attacks; either alone could not be read.
+
+### 35. A review proposes, the app decides
+The model answers with changes to numbered notes, not with a new tab. Python then checks each one: the
+note exists, the pitch of a moved note stays the same, a hand can hold the chord, and a new pitch stands
+out in the sound. A second request sees the pictures again and can only drop changes. Text in a video
+frame cannot do anything: there is no field for it. The check cannot tell a note from its overtones.
+
+Accepted changes are stored as edits on one exact draft, recognised by a hash. "Combined" shows the
+draft, and another tuning or other beats hide the review until the draft is the same again.
+
+### 36. Tokens live in the Keychain, and one hint is left out
+OpenAI suggests a file that only the owner can read. The Keychain is encrypted and just as easy, through
+`keyring`. Any program run by the same Python could still ask for them, as with a file. OpenAI also
+offers to skip the account choice when signing in again, by putting the last ID token in the address.
+We do not: a token in an address ends up in the browser history. The ID token is checked and dropped.
+
+The answer to a sign-in arrives on a random port of this Mac that is open only for that moment, and
+counts only with the secret `state` of that attempt.

@@ -54,7 +54,15 @@
 - [x] Strokes only where the guitar is strummed; unclear directions shown as a dot
 - [x] Tuning and capo chosen per song, in the tab, the chord shapes and the Guitar Pro file
 
+### AI review of a tab, optional
+- [x] Sign in with ChatGPT as documented, tokens in the Keychain, everything off by default
+- [x] Passages of 15 s, asked twice; strict checks; stored apart from the draft; stop and go on
+- [x] A readable picture of the guitar's sound, checked with known notes
+- [ ] First sign-in and first review with a real account: only a stand-in for OpenAI was used so far
+- [ ] Find out whether it improves tabs, by ear and on a guitar whose notes are known
+
 ## Waiting for a real recording
+- [ ] Compare the listening files "Tab test - current" and "Tab test - new" (with GAPS)
 - [ ] Judge beats and chords by ear on authorized music (put files in `data/inbox/`)
 - [ ] Judge the tabs by ear and with a guitar in hand
 - [ ] Judge the strokes on a song that is strummed all the way: the three songs so far are not

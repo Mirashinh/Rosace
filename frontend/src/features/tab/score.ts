@@ -8,6 +8,7 @@ type Score = alphaTab.model.Score;
 const color = (r: number, g: number, b: number, a = 255) => new alphaTab.model.Color(r, g, b, a);
 const INK = color(239, 232, 220);
 const UNSURE = color(143, 133, 120);
+const REVIEWED = color(130, 196, 188); // --color-reviewed
 
 export function makeSettings(): alphaTab.Settings {
   const settings = new alphaTab.Settings();
@@ -56,9 +57,10 @@ export function readScore(tex: string, tab: TabAnalysis, settings: alphaTab.Sett
       for (const note of beat?.notes ?? []) {
         // alphaTab counts strings from the low E.
         const ours = column.notes.find((n) => n.string === 7 - note.string);
-        if (ours?.sure !== false) continue;
+        const shade = ours?.review ? REVIEWED : ours?.sure === false ? UNSURE : null;
+        if (!shade) continue;
         note.style = new alphaTab.model.NoteStyle();
-        note.style.colors.set(alphaTab.model.NoteSubElement.GuitarTabFretNumber, UNSURE);
+        note.style.colors.set(alphaTab.model.NoteSubElement.GuitarTabFretNumber, shade);
       }
     }),
   );

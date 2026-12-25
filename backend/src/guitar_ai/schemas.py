@@ -282,7 +282,7 @@ class ReviewRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     model_name: str = Field(min_length=1, max_length=80)
     steady: bool = True
-    passages: list[int] | None = None  # None: everything that is not finished
+    passages: list[int] | None = None  # None: everything unfinished. Numbers: exactly these
     video: bool = True
     fresh: bool = False  # start over instead of going on
     agreed: Literal[True]  # the owner was told what is sent, and said yes

@@ -21,15 +21,21 @@ cd frontend && npm test && npm run typecheck
 ```
 
 Environment: `GUITAR_AI_DATA`, `GUITAR_AI_WEIGHTS` (folders), `GUITAR_AI_OFFLINE=1`
-(never download). Point `GUITAR_AI_DATA` at a temporary folder for manual testing, so
+(never download, and no AI review). Point `GUITAR_AI_DATA` at a temporary folder for manual testing, so
 the real library is never touched.
 
 ## Hardware and constraints
 
 - MacBook Pro M5, 24 GB, Apple Silicon. No CUDA. Python 3.11 through uv.
 - Free, offline after the first model download, no accounts, no paid APIs.
-- YouTube links are the only network use besides models, and only when the user submits one.
+- Network use: model downloads, a YouTube link that the user submits, and the AI review below.
 - Never upload recordings. The server binds to 127.0.0.1 and refuses other origins.
+- **The one exception, the optional AI review** (`backend/src/guitar_ai/review/`), sends the draft notes
+  with their bars, chords, tuning and capo, spectrogram pictures and video frames to OpenAI. **Never
+  audio**, titles, artists or files. Off by default: only after an official "Continue with ChatGPT"
+  sign-in **and** the button for that song, which says what is sent. Official endpoints only; no API
+  keys, no `~/.codex`. Tokens stay in the Keychain: never in logs, errors, SQLite or the frontend.
+  Off with `GUITAR_AI_OFFLINE=1`. Tests use `tests/fake_openai.py` and never the real service.
 - Never commit recordings, weights or generated files (`data/`, `weights/`).
 - No model training, Docker, LangChain, MCP or agents without explicit approval.
 - Only recordings and videos the user has the right to use. Never use the global Python environment or sudo.
@@ -43,6 +49,8 @@ the real library is never touched.
   over stored raw output (`analysis/chords.py`, `measures.py`, `tab.py`, `strums.py`).
 - **A tab and strums belong to one separation.** Models with `listens_to="guitar"` read the guitar stem and
   have its key as upstream; changing separator swaps or hides them (`analysis/jobs.py`).
+- **An AI review is a list of edits on one exact draft** (`review/edits.py`). It never changes the draft,
+  every answer is untrusted, and what a hand cannot play is refused. A changed draft hides it.
 - **Tuning and capo belong to the song** (SQLite). They never run a model. Frets count from the capo.
 - **Database changes need a migration** in `db.py`: existing libraries must open unchanged.
 - **alphaTab only draws.** It gets alphaTex (`lib/alphatex.ts`); its player stays disabled.

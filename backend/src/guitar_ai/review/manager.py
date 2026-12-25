@@ -101,13 +101,14 @@ class ReviewManager:
             review = archive.create(song_id, draft.key, request.model, request.model_name)
         archive.explain(review.id, None)
         done = {n for n, p in archive.passages(review.id).items() if p.status == "done"}
+        # Passages asked for by number are read again even if they are done.
         wanted = [
             p
             for p in draft.passages
-            if p.number not in done and (request.passages is None or p.number in request.passages)
+            if (p.number not in done if request.passages is None else p.number in request.passages)
         ]
         self._running = running = _Running(draft, review)
-        running.task = asyncio.create_task(self._run(running, wanted))
+        running.task = asyncio.create_task(self._run(running, wanted, done))
         return self._describe(draft)
 
     async def cancel(self, song_id: str | None = None) -> None:
@@ -161,7 +162,7 @@ class ReviewManager:
             frames_per_passage=FRAMES if draft.song.has_video else 0,
         )
 
-    async def _run(self, running: _Running, wanted: list[Passage]) -> None:
+    async def _run(self, running: _Running, wanted: list[Passage], done: set[int]) -> None:
         draft, archive = running.draft, self._store.reviews
         error, failures = None, 0
         try:
@@ -172,6 +173,8 @@ class ReviewManager:
                     failures = 0
                 except ReviewError as problem:
                     if problem.then != "skip":
+                        raise
+                    if passage.number in done:  # what was found earlier is worth more
                         raise
                     result = Finished("failed", str(problem), [], 0)
                     failures += 1

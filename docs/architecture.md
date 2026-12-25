@@ -72,6 +72,19 @@ keeps those in bars where the notes of the tab form full chords.
 alphaTab reports where it drew each column. `TabView` moves its own cursor there from the audio
 clock, like everything else that moves. `audio/overlay.ts` can play the written notes on that clock.
 
+## The optional AI review
+
+```
+draft ─ review/edits.py: 15 s passages ─► question ─► reviewer.py ─► OpenAI (text and pictures)
+guitar stem ─ picture.py: spectrogram ──►    │             ▲ token from chatgpt.py (Keychain)
+video ─ still frames ───────────────────►    │             │
+reviewed tab ◄─ edits on a copy ◄─ checks ◄──┴── answer ◄──┘   twice for each passage
+```
+
+`manager.py` runs it, one request at a time, and stores each finished passage in SQLite
+(`archive.py`). `tab.py` first arranges notes and then writes bars; the edits are applied to a copy in
+between. The event stream carries named events for the review and the account.
+
 ## Raw versus interpreted
 
 | Stored, never changed | Computed on request |

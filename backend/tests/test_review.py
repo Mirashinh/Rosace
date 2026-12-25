@@ -1,8 +1,11 @@
 """The optional AI review, against a stand-in for OpenAI on this computer."""
 
+import base64
+import io
 import json
 import logging
 import sqlite3
+import subprocess
 import threading
 import time
 import urllib.error
@@ -14,6 +17,7 @@ import pytest
 import signals
 from fake_openai import OTHER_KEY, FakeOpenAI, said
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from guitar_ai.analysis.store import save_raw
 from guitar_ai.config import Settings
@@ -428,6 +432,30 @@ def test_only_notes_and_pictures_are_sent(ready):
     assert schema["strict"] and schema["schema"]["additionalProperties"] is False
 
 
+def test_video_frames_show_the_moment_they_name_and_can_be_left_out(ready):
+    services = ready.client.app.state.services
+    clip = services.library.video_path(ready.song)
+    halves = "color=red:s=320x180:d=6[a];color=blue:s=320x180:d=10[b];[a][b]concat"
+    command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", halves, "-pix_fmt", "yuv420p"]
+    subprocess.run([*command, str(clip)], check=True)
+    with services.store.db.connect() as db:
+        db.execute("UPDATE songs SET has_video = 1")
+    assert ready.get(f"/songs/{ready.song}/review")["frames_per_passage"] == 6
+    for video in (True, False):
+        ready.review(passages=[1], video=video)
+        assert ready.finished()["passages"][0]["status"] == "done"
+    with_video, without = [b["input"][0]["content"] for b in ready.openai.asked("/responses")]
+    assert len(without) == 3 and len(with_video) == 3 + 2 * 6
+    seen = set()
+    for caption, picture in zip(with_video[3::2], with_video[4::2], strict=True):
+        moment = float(caption["text"].removeprefix("Video at ").removesuffix(" s."))
+        data = base64.b64decode(picture["image_url"].removeprefix("data:image/jpeg;base64,"))
+        red, _, blue = Image.open(io.BytesIO(data)).convert("RGB").getpixel((100, 100))
+        assert (red > blue) == (moment + 0.06 < 6), moment
+        seen.add(red > blue)
+    assert seen == {True, False}
+
+
 def test_other_websites_cannot_start_anything(ready):
     ready.openai.requests.clear()
     body = {"model": "m", "model_name": "m", "agreed": True}
@@ -523,6 +551,19 @@ def test_a_review_belongs_to_one_draft(ready):
     ready.review(passages=[2], fresh=True)  # starting over keeps the old one in the database
     ready.finished()
     assert not ready.tab()["has_review"]
+
+
+def test_one_passage_can_be_read_again_without_losing_anything(ready):
+    ready.openai.answers = [proposals(ready), keep(1)]
+    ready.review()
+    assert ready.finished()["status"] == "done"
+    reviewed = struck(ready.tab())
+    ready.openai.answers = ["broken"]
+    ready.review(passages=[1])
+    state = ready.finished()
+    assert state["error"] and state["status"] == "done" and struck(ready.tab()) == reviewed
+    ready.review(passages=[1])  # this time without proposals
+    assert ready.finished()["error"] is None and not ready.tab()["has_review"]
 
 
 @pytest.mark.parametrize(

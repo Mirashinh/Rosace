@@ -245,6 +245,7 @@ export default function TabView({ tab }: { tab: TabAnalysis }) {
 const READINGS: { id: TabReading; label: string; hint: string }[] = [
   { id: 'combined', label: 'Combined', hint: 'Notes checked by two models' },
   { id: 'guitab', label: 'Guitab only', hint: 'What Guitab hears, on the strings where it hears it' },
+  { id: 'reviewed', label: 'Reviewed', hint: 'With the changes of the AI review' },
 ];
 
 function Legend({ tab }: { tab: TabAnalysis }) {
@@ -252,14 +253,19 @@ function Legend({ tab }: { tab: TabAnalysis }) {
   const cleaner = useApp((s) => s.health?.models.find((m) => m.id === CLEANER));
   const busy = useApp((s) => Object.values(s.jobs).some(isBusy));
   const { makeTab, setTabReading } = useApp.getState();
-  const pale = tab.second !== null && tab.sure < tab.notes;
+  const reviewed = tab.reading === 'reviewed';
+  const pale = !reviewed && tab.second !== null && tab.sure < tab.notes;
   const setup = describeSetup(tab.tuning_name, tab.capo);
   const download = cleaner?.installed ? '' : ` (${Math.ceil((cleaner?.size_bytes ?? 0) / 1e6)} MB download)`;
+  const readings = READINGS.filter(
+    ({ id }) =>
+      id === 'combined' || (id === 'guitab' && tab.has_second) || (id === 'reviewed' && tab.has_review),
+  );
   return (
     <div className="flex min-w-0 items-center gap-3">
-      {tab.has_second && (
+      {readings.length > 1 && (
         <div role="radiogroup" aria-label="Notes">
-          <Segments options={READINGS} value={tab.reading} onChange={(id) => void setTabReading(id)} />
+          <Segments options={readings} value={tab.reading} onChange={(id) => void setTabReading(id)} />
         </div>
       )}
       <p className="truncate">
@@ -272,6 +278,11 @@ function Legend({ tab }: { tab: TabAnalysis }) {
         {pale && (
           <>
             . <span className="text-faint">Paler ones</span> are less certain
+          </>
+        )}
+        {reviewed && (
+          <>
+            . <span className="text-reviewed">Green</span>: AI review
           </>
         )}
       </p>

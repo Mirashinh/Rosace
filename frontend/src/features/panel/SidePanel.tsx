@@ -4,6 +4,7 @@ import { Button, Fader, IconButton, Meter, SectionTitle } from '../../lib/ui';
 import { gainOf, isAbsent, presetOf, type Preset } from '../../lib/mixer';
 import { HIGHEST_CAPO, TUNINGS } from '../../lib/tunings';
 import { isBusy, useApp } from '../../services/store';
+import { ReviewModule } from '../review/ReviewModule';
 import type { AnalysisKind, ModelRun, StemName, TuningChoice } from '../../types/music';
 
 export function SidePanel() {
@@ -18,6 +19,7 @@ export function SidePanel() {
         <Module kind="chords" title="Chords" />
         <Module kind="stems" title="Instruments" />
         <TabModule />
+        <ReviewModule />
         <Module kind="strums" title="Strumming" />
       </section>
       <Mixer />

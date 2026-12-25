@@ -330,7 +330,8 @@ last limit was chosen after B and C had been seen, so its results there are a li
 The owner can compare both by ear in `data/exports/`, "Tab test - current" and "Tab test - new" (first
 90 s: 239 and 235 notes, 220 of them the same).
 
-GAPS takes 23 s for a 204 s song, start-up included, on CPU or MPS, and gives the same notes on both.
+GAPS takes 23 s for a 204 s song, start-up included, on CPU or MPS (other work was running), and gives the
+same notes on both.
 
 ### Its fingering against ours, on the same notes
 

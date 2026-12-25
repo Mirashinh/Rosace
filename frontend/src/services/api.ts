@@ -1,10 +1,13 @@
 import type {
   AnalysisKind,
   BeatAnalysis,
+  ChatGPTStatus,
   ChordAnalysis,
   Health,
   Job,
   ChordLevel,
+  ReviewModel,
+  ReviewState,
   Song,
   StemAnalysis,
   StemName,
@@ -45,6 +48,15 @@ export interface SongChange {
   artist?: string | null;
   tuning?: TuningChoice;
   capo?: number;
+}
+
+export interface ReviewOptions {
+  model: ReviewModel;
+  /** Null: everything unfinished. Numbers: exactly these, even if they are done. */
+  passages: number[] | null;
+  video: boolean;
+  /** Start over instead of going on. */
+  fresh: boolean;
 }
 
 type ImportLine = ImportResult | { stage: string; progress: number | null } | { error: string };
@@ -117,4 +129,28 @@ export const api = {
     options: { force?: boolean; models?: Partial<Record<AnalysisKind, string>> } = {},
   ) => request<Job[]>(`/songs/${id}/analyze`, send('POST', { kinds, ...options })),
   cancel: (jobId: string) => request<Job>(`/jobs/${jobId}/cancel`, { method: 'POST' }),
+
+  chatgpt: () => request<ChatGPTStatus>('/chatgpt'),
+  signIn: (account: string | null) =>
+    request<ChatGPTStatus>('/chatgpt/sign-in', send('POST', { account })),
+  cancelSignIn: () => request<ChatGPTStatus>('/chatgpt/sign-in/cancel', { method: 'POST' }),
+  signOut: () => request<ChatGPTStatus>('/chatgpt/sign-out', { method: 'POST' }),
+  reviewModels: () => request<ReviewModel[]>('/chatgpt/models'),
+  review: (id: string, steady: boolean) =>
+    request<ReviewState | null>(`/songs/${id}/review?steady=${steady}`),
+  /** Only call this after the owner was told what is sent, and said yes. */
+  startReview: (id: string, steady: boolean, { model, passages, video, fresh }: ReviewOptions) =>
+    request<ReviewState>(
+      `/songs/${id}/review`,
+      send('POST', {
+        model: model.id,
+        model_name: model.name,
+        steady,
+        passages,
+        video,
+        fresh,
+        agreed: true,
+      }),
+    ),
+  cancelReview: (id: string) => request<void>(`/songs/${id}/review/cancel`, { method: 'POST' }),
 };

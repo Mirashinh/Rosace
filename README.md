@@ -4,7 +4,7 @@ Practice guitar with your own recordings. Import a song, slow it down without ch
 pitch, loop the hard parts, and follow beats, bars and chords detected by AI on your Mac.
 
 Everything runs locally. Recordings are never uploaded. The internet is used only to download
-models once, and when you paste a YouTube link.
+models once, when you paste a YouTube link, and for the optional [AI review](#ai-review-of-a-tab).
 
 ## Start
 
@@ -69,6 +69,25 @@ MuScriptor checks the notes and finds missing ones. Its makers ask you to accept
 licence: do that on [its page](https://huggingface.co/MuScriptor/muscriptor-medium), download
 `model.safetensors` (1.2 GB) there, and save it as `weights/muscriptor-medium.safetensors`. Without
 it, tabs come from Guitab alone.
+
+## AI review of a tab
+
+Optional, and off until you use it. An OpenAI model checks the draft and proposes corrections, paid for
+by the limits of your own ChatGPT plan. It **cannot hear** the recording: OpenAI does not accept audio
+this way, so it gets a picture of the sound. Whether tabs get better has not been measured.
+
+1. Make a tab. Then press **Review** under "AI review" in the panel on the right.
+2. Press **Continue with ChatGPT**. Your browser opens OpenAI's page: sign in and allow it.
+3. Choose the bars at the playhead or the whole song, and press **Send and review**.
+
+- **Sent to OpenAI:** the draft notes with their times, bars, chords, tuning and capo; a picture of the
+  isolated guitar's sound; and still frames if the song has a video, unless you switch them off.
+- **Not sent:** audio, title, artist, files.
+- **Requests:** at most two for every 15 seconds. A song of 3:24 needs up to 28.
+
+Changed notes are green. **Combined** shows your draft again: it is never overwritten. A review that
+stops keeps what is finished, and **Go on** does the rest. Sign out in Settings; the sign-in is kept in
+the macOS Keychain. `GUITAR_AI_OFFLINE=1` switches all of this off.
 
 ## If YouTube links stop working
 

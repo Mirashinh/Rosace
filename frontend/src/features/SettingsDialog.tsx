@@ -1,6 +1,7 @@
 import { Dialog } from '../lib/Dialog';
 import { Button } from '../lib/ui';
 import { useApp } from '../services/store';
+import { Account } from './review/Account';
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'],
@@ -31,6 +32,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </dl>
+      <h3 className="pt-6 pb-2 text-[12px] font-semibold text-muted">ChatGPT, for the AI review</h3>
+      <Account />
       <h3 className="pt-6 pb-2 text-[12px] font-semibold text-muted">Models on this Mac</h3>
       <ul className="flex flex-col gap-3">
         {health?.models.map((model) => (

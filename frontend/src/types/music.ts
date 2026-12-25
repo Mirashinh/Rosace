@@ -113,6 +113,8 @@ export interface TabNote {
   tied: boolean;
   /** Heard by both models; null when only one listened. */
   sure: boolean | null;
+  /** What an AI review did to it. "moved": the same pitch elsewhere on the neck. */
+  review?: 'moved' | 'changed' | 'added' | null;
 }
 
 /** One column of the tab. No notes means a rest. */
@@ -124,8 +126,11 @@ export interface TabBeat {
   notes: TabNote[];
 }
 
-/** "combined": the best tab of everything known. "guitab": Guitab's own notes and strings. */
-export type TabReading = 'combined' | 'guitab';
+/**
+ * "combined": the best tab of everything known. "guitab": Guitab's own notes and strings.
+ * "reviewed": the combined tab with the changes of an AI review, if there is one.
+ */
+export type TabReading = 'combined' | 'guitab' | 'reviewed';
 
 export interface TabAnalysis {
   reading: TabReading;
@@ -141,6 +146,57 @@ export interface TabAnalysis {
   second: ModelRun | null;
   has_second: boolean;
   separator: string;
+  /** Whether a review changed anything in this very draft. */
+  has_review?: boolean;
+}
+
+export interface ChatGPTStatus {
+  /** False when the app was started offline. */
+  available: boolean;
+  signed_in: boolean;
+  /** Signed in, and allowed to use the ChatGPT plan. */
+  plan_allowed: boolean;
+  email: string | null;
+  /** Accounts used on this Mac before. */
+  accounts: { id: string; email: string | null }[];
+  signing_in: boolean;
+  message: string | null;
+}
+
+export interface ReviewModel {
+  id: string;
+  name: string;
+}
+
+export interface ReviewPassage {
+  number: number;
+  start: number;
+  end: number;
+  first_bar: number;
+  last_bar: number;
+  notes: number;
+  status: 'waiting' | 'done' | 'failed';
+  error: string | null;
+  moved: number;
+  changed: number;
+  added: number;
+  removed: { bar: number; time: number; string: number; fret: number }[];
+  refused: number;
+}
+
+/** The review of one draft. Another tuning, or other beats, make another draft. */
+export interface ReviewState {
+  song_id: string;
+  steady: boolean;
+  status: 'none' | 'running' | 'paused' | 'done';
+  stage: string | null;
+  error: string | null;
+  model_name: string | null;
+  passages: ReviewPassage[];
+  /** At most. */
+  requests_per_passage: number;
+  /** Video frames sent with every request, 0 without a video. */
+  frames_per_passage: number;
 }
 
 export interface Stroke {

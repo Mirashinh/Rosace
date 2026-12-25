@@ -17,10 +17,12 @@ import { makeLoop, nextPosition, previousPosition } from '../lib/time';
 import type {
   AnalysisKind,
   BeatAnalysis,
+  ChatGPTStatus,
   ChordAnalysis,
   Health,
   Job,
   ChordLevel,
+  ReviewState,
   Song,
   StemAnalysis,
   StemName,
@@ -28,7 +30,7 @@ import type {
   TabAnalysis,
   TabReading,
 } from '../types/music';
-import { api, type SongChange } from './api';
+import { api, type ReviewOptions, type SongChange } from './api';
 
 /** The one place that chooses an audio implementation. */
 export const engine: AudioEngine = new StretchEngine();
@@ -110,6 +112,10 @@ interface AppState extends Preferences {
   guitarPeaks: Int8Array | null;
   tab: TabAnalysis | null;
   strums: StrumAnalysis | null;
+  /** What a review of this tab would send, or has done. Null without a tab. */
+  review: ReviewState | null;
+  /** Null until somebody opens the review: before that, not even the Keychain is read. */
+  chatgpt: ChatGPTStatus | null;
   jobs: Partial<Record<AnalysisKind, Job>>;
   mix: Mix;
   /** Stems use much memory, so they load when the mixer is first touched. */
@@ -160,6 +166,13 @@ interface AppState extends Preferences {
   setTabVolume(volume: number): void;
   setTabReading(reading: TabReading): Promise<void>;
   setShowStrums(show: boolean): void;
+  loadAccount(): Promise<void>;
+  /** Opens the browser. Without an account, another one is added. */
+  signIn(account: string | null): Promise<void>;
+  cancelSignIn(): Promise<void>;
+  signOut(): Promise<void>;
+  startReview(options: ReviewOptions): Promise<void>;
+  cancelReview(): Promise<void>;
   setChannel(name: StemName, change: Partial<Channel>): void;
   setPreset(preset: Preset): void;
   setChordLevel(level: ChordLevel): Promise<void>;
@@ -188,10 +201,15 @@ export const useApp = create<AppState>()((set, get) => {
           async (id) => {
             const request = ++tabRequests;
             const { steadyBeats: steady, tabReading: reading } = get();
-            return { request, tab: await api.tab(id, steady, reading) };
+            const [tab, review] = await Promise.all([
+              api.tab(id, steady, reading),
+              api.review(id, steady),
+            ]);
+            return { request, tab, review };
           },
-          ({ request, tab }) => {
-            if (request === tabRequests) set({ tab }); // after quick changes, only the last one counts
+          ({ request, tab, review }) => {
+            // After quick changes, only the last one counts.
+            if (request === tabRequests) set({ tab, review });
           },
         )
       : kind === 'strums'
@@ -286,6 +304,25 @@ export const useApp = create<AppState>()((set, get) => {
     }
   };
 
+  const receiveReview = (review: ReviewState) => {
+    const { song, steadyBeats } = get();
+    if (review.song_id !== song?.id || review.steady !== steadyBeats) return;
+    const count = (state: ReviewState | null) =>
+      state?.passages.filter((p) => p.status === 'done').length;
+    const more = count(review) !== count(get().review);
+    set({ review });
+    if (more) void loadResult('tab').catch((e) => get().notify(message(e), 'error'));
+  };
+
+  /** Everything about the account answers with the new state, or with what went wrong. */
+  const account = async (ask: () => Promise<ChatGPTStatus>) => {
+    try {
+      set({ chatgpt: await ask() });
+    } catch (error) {
+      get().notify(message(error), 'error');
+    }
+  };
+
   const refreshJobs = () => forSong(api.jobs, (jobs) => jobs.forEach(receive));
 
   return {
@@ -303,6 +340,8 @@ export const useApp = create<AppState>()((set, get) => {
     guitarPeaks: null,
     tab: null,
     strums: null,
+    review: null,
+    chatgpt: null,
     jobs: {},
     mix: FULL_MIX,
     mixing: 'off',
@@ -373,6 +412,8 @@ export const useApp = create<AppState>()((set, get) => {
       });
       const events = new EventSource('/api/events');
       events.onmessage = (event) => receive(JSON.parse(event.data) as Job);
+      events.addEventListener('review', (event) => receiveReview(JSON.parse(event.data)));
+      events.addEventListener('chatgpt', (event) => set({ chatgpt: JSON.parse(event.data) }));
       // Also fires after a reconnection, when updates may have been missed.
       events.onopen = () => void refreshJobs().catch(() => undefined);
 
@@ -460,6 +501,7 @@ export const useApp = create<AppState>()((set, get) => {
         guitarPeaks: null,
         tab: null,
         strums: null,
+        review: null,
         jobs: {},
         mix: FULL_MIX,
         mixing: 'off',
@@ -508,7 +550,7 @@ export const useApp = create<AppState>()((set, get) => {
           loading?.abort();
           await engine.load([]);
           set({ song: null, lastSongId: null, peaks: null, beats: null, chords: null });
-          set({ stems: null, guitarPeaks: null, tab: null, strums: null });
+          set({ stems: null, guitarPeaks: null, tab: null, strums: null, review: null });
           set({ jobs: {}, mix: FULL_MIX, mixing: 'off' });
         }
         set({ songs: get().songs.filter((s) => s.id !== id) });
@@ -637,6 +679,28 @@ export const useApp = create<AppState>()((set, get) => {
       }
     },
     setShowStrums: (showStrums) => set({ showStrums }),
+    loadAccount: () => account(api.chatgpt),
+    signIn: (id) => account(() => api.signIn(id)),
+    cancelSignIn: () => account(api.cancelSignIn),
+    signOut: () => account(api.signOut),
+    async startReview(options) {
+      const { steadyBeats } = get();
+      try {
+        await forSong((id) => api.startReview(id, steadyBeats, options), (review) => {
+          // Whoever asks for a review wants to see it. "Combined" shows the draft again.
+          set({ review, tabReading: 'reviewed' });
+        });
+      } catch (error) {
+        get().notify(message(error), 'error');
+      }
+    },
+    async cancelReview() {
+      try {
+        await forSong(api.cancelReview, () => undefined);
+      } catch (error) {
+        get().notify(message(error), 'error');
+      }
+    },
     async cancel(kind) {
       const job = get().jobs[kind];
       if (!job) return;
