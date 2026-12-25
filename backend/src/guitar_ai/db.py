@@ -7,7 +7,34 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+
+# An AI review of one draft of a tab, and what it changed in each passage.
+REVIEWS = (
+    """
+CREATE TABLE reviews (
+    id TEXT PRIMARY KEY,
+    song_id TEXT NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
+    draft TEXT NOT NULL,
+    model TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    error TEXT,
+    created_at REAL NOT NULL
+);
+""",
+    """
+CREATE TABLE review_passages (
+    review_id TEXT NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    error TEXT,
+    edits TEXT NOT NULL,
+    refused INTEGER NOT NULL,
+    finished_at REAL NOT NULL,
+    PRIMARY KEY (review_id, number)
+);
+""",
+)
 
 SCHEMA = """
 CREATE TABLE songs (
@@ -57,7 +84,7 @@ CREATE TABLE jobs (
     created_at REAL NOT NULL,
     finished_at REAL
 );
-"""
+""" + "".join(REVIEWS)
 
 # How to bring an older library up to date: version found -> statements.
 MIGRATIONS = {
@@ -69,6 +96,7 @@ MIGRATIONS = {
         "ALTER TABLE songs ADD COLUMN tuning TEXT NOT NULL DEFAULT 'auto'",
         "ALTER TABLE songs ADD COLUMN capo INTEGER NOT NULL DEFAULT 0",
     ],
+    3: REVIEWS,
 }
 
 

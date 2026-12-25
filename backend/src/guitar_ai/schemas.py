@@ -20,7 +20,10 @@ TuningChoice = Literal["auto"] | TuningName
 HIGHEST_CAPO = 9
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 # "combined": the best tab of everything known. "guitab": exactly what Guitab hears.
-TabReading = Literal["combined", "guitab"]
+# "reviewed": the combined tab with the changes of an AI review, or without them if there is none.
+TabReading = Literal["combined", "guitab", "reviewed"]
+# What a review did to a note. "moved": the same pitch elsewhere on the neck.
+ReviewMark = Literal["moved", "changed", "added"]
 ChordLevel = Literal["standard", "simple", "beginner"]
 
 
@@ -149,6 +152,7 @@ class TabNote(BaseModel):
     fret: int  # counted from the capo
     tied: bool  # still sounding, not struck again
     sure: bool | None  # heard by both models; None when only one model listened
+    review: ReviewMark | None = None
 
 
 class TabBeat(BaseModel):
@@ -182,6 +186,7 @@ class TabAnalysis(BaseModel):
     second: ModelRun | None  # the second opinion, if it was used
     has_second: bool  # whether there is one to use
     separator: str  # what isolated the guitar
+    has_review: bool = False  # whether a review changed anything in this very draft
 
 
 class StrumPassage(BaseModel):
@@ -208,6 +213,79 @@ class StrumAnalysis(BaseModel):
     bars: int  # in which the guitar plays
     clean: bool  # whether the guitar was isolated well enough to rely on this
     run: ModelRun
+
+
+class ChatGPTAccount(BaseModel):
+    id: str  # the registration OpenAI issued; no secret
+    email: str | None
+
+
+class ChatGPTStatus(BaseModel):
+    """Whether a review can be asked for. Tokens never leave the backend."""
+
+    available: bool  # False when the app was started offline
+    signed_in: bool = False
+    plan_allowed: bool = False  # signed in, and allowed to use the plan
+    email: str | None = None
+    accounts: list[ChatGPTAccount] = Field(default_factory=list)  # used on this Mac before
+    signing_in: bool = False
+    message: str | None = None
+
+
+class SignInRequest(BaseModel):
+    account: str | None = Field(default=None, max_length=300)  # None: another account
+
+
+class ReviewModel(BaseModel):
+    id: str
+    name: str
+
+
+class RemovedNote(BaseModel):
+    bar: int
+    time: float
+    string: int
+    fret: int
+
+
+class ReviewPassage(BaseModel):
+    number: int
+    start: float
+    end: float
+    first_bar: int
+    last_bar: int
+    notes: int  # in the draft
+    status: Literal["waiting", "done", "failed"] = "waiting"
+    error: str | None = None
+    moved: int = 0
+    changed: int = 0
+    added: int = 0
+    removed: list[RemovedNote] = Field(default_factory=list)
+    refused: int = 0  # proposals that are impossible, or that the second look did not confirm
+
+
+class ReviewState(BaseModel):
+    """The review of one draft. Another tuning, or other beats, make another draft."""
+
+    song_id: str
+    steady: bool
+    status: Literal["none", "running", "paused", "done"]
+    stage: str | None = None
+    error: str | None = None  # why it stopped
+    model_name: str | None = None
+    passages: list[ReviewPassage]
+    requests_per_passage: int  # at most
+    frames_per_passage: int  # video frames sent with every request, 0 without a video
+
+
+class ReviewRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    model_name: str = Field(min_length=1, max_length=80)
+    steady: bool = True
+    passages: list[int] | None = None  # None: everything that is not finished
+    video: bool = True
+    fresh: bool = False  # start over instead of going on
+    agreed: Literal[True]  # the owner was told what is sent, and said yes
 
 
 class Job(BaseModel):

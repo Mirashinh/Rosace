@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +28,8 @@ from ..models.base import (
     RawStrums,
     RawTab,
 )
+from ..review.archive import Archive
+from ..review.edits import apply, draft_key
 from ..schemas import (
     BeatAnalysis,
     ChordAnalysis,
@@ -46,7 +48,7 @@ from .chords import build_chords, count_raw
 from .measures import build_beats, build_measures, build_tempo, estimate_meter
 from .steady import SteadyBeats, steady_beats
 from .strums import find_strokes, read_strums
-from .tab import build_tab, combine, find_neck
+from .tab import Arrangement, arrange, combine, find_neck, write_tab
 from .tempo_map import even_pulse
 
 DECODER_VERSION = 1  # bump if audio.decode() ever changes its output
@@ -167,6 +169,7 @@ class AnalysisStore:
     def __init__(self, settings: Settings, db: Database):
         self.settings = settings
         self.db = db
+        self.reviews = Archive(db)
 
     def folder(self, run_id: str) -> Path:
         return self.settings.analysis_dir / run_id
@@ -297,21 +300,35 @@ class AnalysisStore:
         beats = build_beats(view.beats, view.downbeats, None)
         return build_measures(beats, song.duration), np.asarray(view.beats)
 
+    def draft(
+        self, song: Song, steady: bool = True, second: bool = True
+    ) -> tuple[Arrangement, list[Measure], np.ndarray] | None:
+        """What the models heard, arranged for the neck, with the bars and beats it is written on.
+
+        ``second``: with the second opinion, if there is one.
+        """
+        return self._arrange(song, self._heard(song.id), steady, second)
+
+    def _arrange(self, song: Song, heard: _Heard | None, steady: bool, second: bool):
+        grid = self._grid(song, steady)
+        if not (heard and grid):
+            return None
+        notes = heard.notes if second else None
+        return arrange(heard.tab, notes, *grid, heard.clean, song.tuning, song.capo), *grid
+
     def tab(
         self, song: Song, steady: bool = True, reading: TabReading = "combined"
     ) -> TabAnalysis | None:
-        heard, grid = self._heard(song.id), self._grid(song, steady)
-        if not (heard and grid):
+        heard, both = self._heard(song.id), reading != "guitab"
+        if not (made := self._arrange(song, heard, steady, both)):
             return None
-        both = reading == "combined"
-        tab = build_tab(
-            heard.tab,
-            heard.notes if both else None,
-            *grid,
-            clean=heard.clean,
-            tuning=song.tuning,
-            capo=song.capo,
-        )
+        draft, *grid = made
+        edits = self.reviews.edits(song.id, draft_key(draft, grid[0])) if both else []
+        if reading == "reviewed" and edits:
+            draft = replace(draft, groups=apply(draft.groups, edits, draft.neck))
+        elif reading == "reviewed":
+            reading = "combined"
+        tab = write_tab(draft, *grid)
         return TabAnalysis(
             reading=reading,
             bars=tab.bars,
@@ -325,6 +342,7 @@ class AnalysisStore:
             second=heard.second if both else None,
             has_second=heard.second is not None,
             separator=heard.separator,
+            has_review=bool(edits),
         )
 
     def strums(self, song: Song, steady: bool = True) -> StrumAnalysis | None:

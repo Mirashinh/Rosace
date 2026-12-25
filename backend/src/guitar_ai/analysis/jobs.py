@@ -12,6 +12,8 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import suppress
 
+from pydantic import BaseModel
+
 from ..config import Settings
 from ..db import Database
 from ..library import Library
@@ -32,7 +34,7 @@ class JobManager:
         self._forced: set[str] = set()
         self._process: tuple[str, asyncio.subprocess.Process] | None = None
         self._cancelled: set[str] = set()
-        self._subscribers: set[asyncio.Queue[Job]] = set()
+        self._subscribers: set[asyncio.Queue[BaseModel]] = set()
         self._task: asyncio.Task | None = None
 
     # -- lifecycle ---------------------------------------------------------
@@ -95,7 +97,7 @@ class JobManager:
                     f" ({', '.join('?' * len(fields))})",
                     tuple(fields.values()),
                 )
-            self._publish(job)
+            self.announce(job)
             if not cached:
                 if request.force:
                     self._forced.add(job.id)
@@ -125,8 +127,9 @@ class JobManager:
         for job in self.latest(song_id):
             self.cancel(job.id)
 
-    async def events(self) -> AsyncIterator[Job]:
-        queue: asyncio.Queue[Job] = asyncio.Queue()
+    async def events(self) -> AsyncIterator[BaseModel]:
+        """Every change, as it happens: jobs, and whatever else was announced."""
+        queue: asyncio.Queue[BaseModel] = asyncio.Queue()
         self._subscribers.add(queue)
         try:
             while True:
@@ -191,7 +194,7 @@ class JobManager:
                 (*fields.values(), job_id),
             )
         job = self._get(job_id)
-        self._publish(job)
+        self.announce(job)
         return job
 
     def _finish(self, job_id: str, status: str, error: str | None = None) -> Job:
@@ -199,9 +202,9 @@ class JobManager:
             job_id, status=status, error=error, stage=None, progress=None, finished_at=time.time()
         )
 
-    def _publish(self, job: Job) -> None:
+    def announce(self, change: BaseModel) -> None:
         for queue in self._subscribers:
-            queue.put_nowait(job)
+            queue.put_nowait(change)
 
     async def _run_forever(self) -> None:
         while True:

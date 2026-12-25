@@ -27,7 +27,7 @@ import numpy as np
 
 from ..models.base import RawNotes, RawTab
 from ..models.guitab.vendor.notes import OPEN_PITCH, STRINGS, extract_notes
-from ..schemas import Measure, TabBar, TabBeat, TabNote, TuningChoice, TuningName
+from ..schemas import Measure, ReviewMark, TabBar, TabBeat, TabNote, TuningChoice, TuningName
 
 STRUCK = 0.45  # how sure Guitab must be of an attack; the model's own setting
 STANDARD = OPEN_PITCH
@@ -74,6 +74,7 @@ class Heard:
     offset: float
     sure: bool | None  # heard by both models; None when only one model listened
     string: int | None = None  # where Guitab hears it
+    review: ReviewMark | None = None  # what an AI review did to it
 
 
 @dataclass(frozen=True)
@@ -208,7 +209,7 @@ def _without_echoes(notes: list[Heard]) -> list[Heard]:
 # -- 2. when -----------------------------------------------------------------
 
 
-def _beat_edges(measure: Measure, beats: np.ndarray) -> np.ndarray:
+def beat_edges(measure: Measure, beats: np.ndarray) -> np.ndarray:
     """Start of every beat of a bar, and its end."""
     inside = beats[(beats >= measure.start - 1e-6) & (beats < measure.end - 1e-6)]
     if len(inside) != measure.beats:  # should not happen; spread the beats evenly
@@ -259,7 +260,7 @@ def quantize(
         ]
     spans = []  # every beat with notes: bar, beat, its notes, start, end
     for index, measure in enumerate(measures):
-        for beat, (start, end) in enumerate(itertools.pairwise(_beat_edges(measure, beats))):
+        for beat, (start, end) in enumerate(itertools.pairwise(beat_edges(measure, beats))):
             if here := [n for n in notes if start <= n.onset < end]:
                 spans.append((index, beat, here, start, end))
     allowed = _allowed_steps([span[2:] for span in spans])
@@ -417,7 +418,7 @@ def write_bars(groups: list[Group], measures: list[Measure], beats: np.ndarray) 
 
     bars = []
     for index, measure in enumerate(measures):
-        edges = _beat_edges(measure, beats)
+        edges = beat_edges(measure, beats)
         length = measure.beats * TICKS
 
         def time(tick: int, edges=edges) -> float:
@@ -432,7 +433,7 @@ def write_bars(groups: list[Group], measures: list[Measure], beats: np.ndarray) 
             tied = False
             for ticks, value, dots, third in _values(start, end - start, triplet):
                 notes = [
-                    TabNote(string=s, fret=f, tied=tied, sure=n.sure)
+                    TabNote(string=s, fret=f, tied=tied, sure=n.sure, review=n.review)
                     for n, (s, f) in (
                         zip(group.notes, group.positions, strict=True) if group else ()
                     )
@@ -486,6 +487,45 @@ class Tab:
     neck: Neck
 
 
+@dataclass(frozen=True)
+class Arrangement:
+    """Which notes, when and where on the neck, before they are written as bars."""
+
+    groups: list[Group]
+    left_out: int
+    neck: Neck
+
+
+def arrange(
+    tab: RawTab,
+    other: RawNotes | None,
+    measures: list[Measure],
+    beats: np.ndarray,
+    clean: bool = True,
+    tuning: TuningChoice = "auto",
+    capo: int = 0,
+) -> Arrangement:
+    """``clean``: whether the guitar was isolated well enough to trust a single model.
+
+    Without ``other`` this is what Guitab hears: its notes, on its strings.
+    """
+    neck = find_neck(other, tuning, capo)
+    groups, outside = quantize(combine(tab, other, neck, clean), measures, beats)
+    unplayable = choose_positions(groups, tab, neck)
+    return Arrangement(groups, outside + unplayable, neck)
+
+
+def write_tab(arrangement: Arrangement, measures: list[Measure], beats: np.ndarray) -> Tab:
+    notes = [n for g in arrangement.groups for n in g.notes]
+    return Tab(
+        bars=write_bars(arrangement.groups, measures, beats),
+        notes=len(notes),
+        sure=sum(n.sure is True for n in notes),
+        left_out=arrangement.left_out,
+        neck=arrangement.neck,
+    )
+
+
 def build_tab(
     tab: RawTab,
     other: RawNotes | None,
@@ -495,18 +535,4 @@ def build_tab(
     tuning: TuningChoice = "auto",
     capo: int = 0,
 ) -> Tab:
-    """``clean``: whether the guitar was isolated well enough to trust a single model.
-
-    Without ``other`` this is what Guitab hears: its notes, on its strings.
-    """
-    neck = find_neck(other, tuning, capo)
-    groups, outside = quantize(combine(tab, other, neck, clean), measures, beats)
-    unplayable = choose_positions(groups, tab, neck)
-    notes = [n for g in groups for n in g.notes]
-    return Tab(
-        bars=write_bars(groups, measures, beats),
-        notes=len(notes),
-        sure=sum(n.sure is True for n in notes),
-        left_out=outside + unplayable,
-        neck=neck,
-    )
+    return write_tab(arrange(tab, other, measures, beats, clean, tuning, capo), measures, beats)

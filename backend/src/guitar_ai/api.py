@@ -23,15 +23,23 @@ from .library import Library
 from .models.base import StemName
 from .models.registry import MODELS
 from .models.weights import is_installed
+from .review.chatgpt import ChatGPT
+from .review.manager import ReviewManager
+from .review.reviewer import Reviewer
 from .schemas import (
     AnalyzeRequest,
     BeatAnalysis,
+    ChatGPTStatus,
     ChordAnalysis,
     ChordLevel,
     Health,
     ImportResult,
     Job,
     ModelInfo,
+    ReviewModel,
+    ReviewRequest,
+    ReviewState,
+    SignInRequest,
     Song,
     SongUpdate,
     StemAnalysis,
@@ -47,9 +55,17 @@ log = logging.getLogger("guitar_ai.api")
 
 class Services:
     def __init__(
-        self, settings: Settings, library: Library, store: AnalysisStore, jobs: JobManager
+        self,
+        settings: Settings,
+        library: Library,
+        store: AnalysisStore,
+        jobs: JobManager,
+        chatgpt: ChatGPT,
+        reviewer: Reviewer,
+        reviews: ReviewManager,
     ):
         self.settings, self.library, self.store, self.jobs = settings, library, store, jobs
+        self.chatgpt, self.reviewer, self.reviews = chatgpt, reviewer, reviews
 
 
 def services(request: Request) -> Services:
@@ -149,6 +165,7 @@ def update_song(s: S, song_id: str, change: SongUpdate) -> Song:
 @router.delete("/songs/{song_id}", status_code=204)
 async def delete_song(s: S, song_id: str) -> Response:
     s.jobs.cancel_song(song_id)
+    await s.reviews.cancel(song_id)
     await run_in_threadpool(s.library.delete, song_id)
     return Response(status_code=204)
 
@@ -236,13 +253,65 @@ async def cancel_job(s: S, job_id: str) -> Job:
 
 @router.get("/events")
 async def events(s: S) -> StreamingResponse:
-    """Server-Sent Events: every job change, as it happens."""
+    """Server-Sent Events: every change, as it happens. Those without a name are jobs."""
+    names = {ReviewState: "event: review\n", ChatGPTStatus: "event: chatgpt\n"}
 
     async def stream():
         yield ": connected\n\n"
-        async for job in s.jobs.events():
-            yield f"data: {job.model_dump_json()}\n\n"
+        async for change in s.jobs.events():
+            yield f"{names.get(type(change), '')}data: {change.model_dump_json()}\n\n"
 
     return StreamingResponse(
         stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
     )
+
+
+# -- the optional AI review ----------------------------------------------------
+# Only these routes can lead to a request to OpenAI, and only "sign-in", "models" and "review" do.
+
+
+@router.get("/chatgpt")
+async def chatgpt_status(s: S) -> ChatGPTStatus:
+    return await s.chatgpt.status()
+
+
+@router.post("/chatgpt/sign-in", status_code=202)
+async def sign_in(s: S, body: SignInRequest) -> ChatGPTStatus:
+    """Opens the browser. The event stream tells how it went."""
+    await s.chatgpt.sign_in(body.account)
+    return await s.chatgpt.status()
+
+
+@router.post("/chatgpt/sign-in/cancel")
+async def cancel_sign_in(s: S) -> ChatGPTStatus:
+    await s.chatgpt.cancel_sign_in()
+    return await s.chatgpt.status()
+
+
+@router.post("/chatgpt/sign-out")
+async def sign_out(s: S) -> ChatGPTStatus:
+    await s.reviews.cancel()
+    await s.chatgpt.sign_out()
+    return await s.chatgpt.status()
+
+
+@router.get("/chatgpt/models")
+async def chatgpt_models(s: S) -> list[ReviewModel]:
+    return await s.reviewer.models()
+
+
+@router.get("/songs/{song_id}/review")
+def song_review(s: S, song_id: str, steady: bool = True) -> ReviewState | None:
+    """How far the review of the current draft is, and what one would send. Sends nothing."""
+    return s.reviews.state(song_id, steady)
+
+
+@router.post("/songs/{song_id}/review", status_code=202)
+async def start_review(s: S, song_id: str, body: ReviewRequest) -> ReviewState:
+    return await s.reviews.start(song_id, body)
+
+
+@router.post("/songs/{song_id}/review/cancel", status_code=204)
+async def cancel_review(s: S, song_id: str) -> Response:
+    await s.reviews.cancel(song_id)
+    return Response(status_code=204)
