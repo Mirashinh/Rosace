@@ -337,3 +337,17 @@ not let a page without HTTPS do much. Finding chords stays on the Mac, where the
 - **Position:** the player's sample time, minus the delays that the system reports. Compared with clicks in the real
   output of a Mac: within 10 ms, and within 30 ms after the speed changed while playing.
 - Capo changes on the phone stay there. The phone never writes to the Mac.
+
+### 47. Ready to be shown to others
+A review before showing the repository outside a circle of friends.
+
+- **MIT for our code**, the same as nearly everything it builds on, and the least a reader has to think about. The
+  weights keep their own licences, and `THIRD_PARTY_NOTICES.md` says which ones forbid commercial use.
+- **No download for a model without a licence.** Without one, nobody may pass BS-RoFormer SW on, so Rosace no longer
+  points to it. A Mac that has the file still uses it. *Cost:* new users get the weaker guitar of Demucs.
+- **No GPL library.** `yt-dlp[default]` brings `mutagen` for cover art, which we never used. Its useful parts are named
+  one by one.
+- **YouTube asks once.** Its terms forbid downloading without permission. A line of small print was not enough.
+- **Websites cannot frame the app.** Requests with a foreign origin were refused, but a frame or a picture sends none.
+  Now the browser's own label for cross-site requests counts too, and a Content Security Policy keeps the page to itself.
+- **No names of commercial songs** in the measurements, and no Apple team in the Xcode project.

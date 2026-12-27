@@ -11,7 +11,8 @@ where a good default will do.
 Full specification: [PROJECT_SPEC.md](PROJECT_SPEC.md). Read the relevant section
 when needed; do not load all of it every session. Progress: [ROADMAP.md](ROADMAP.md).
 
-**Current state:** 1.0. The iPhone app is in `ios/` (see ROADMAP.md). It was never run on a phone yet.
+**Current state:** 1.0. The iPhone app is in `ios/` (see ROADMAP.md) and runs on the owner's iPhone. The repository is
+meant to be shown to others: keep LICENSE, THIRD_PARTY_NOTICES.md, PRIVACY.md and SECURITY.md true after every change.
 
 ## Commands
 
@@ -46,7 +47,8 @@ the real library is never touched.
   sign-in **and** the button for that song, which says what is sent. Official endpoints only; no API
   keys, no `~/.codex`. Tokens stay in the Keychain: never in logs, errors, SQLite or the frontend.
   Off with `ROSACE_OFFLINE=1`. Tests use `tests/fake_openai.py` and never the real service.
-- Never commit recordings, weights or generated files (`data/`, `weights/`).
+- Never commit recordings, weights or generated files (`data/`, `weights/`), names of commercial songs, or an Apple team
+  (`ios/Local.xcconfig`). No GPL dependency.
 - No model training, Docker, LangChain, MCP or agents without explicit approval.
 - Only recordings and videos the user has the right to use. Never use the global Python environment or sudo.
 
@@ -84,7 +86,8 @@ the real library is never touched.
 ## Adding a model
 
 1. Verify repository, weights, licences and dependencies. Record them in `docs/model_registry.md`.
-2. Write one adapter in `backend/src/rosace/models/` returning a type from `base.py`.
+2. Write one adapter in `backend/src/rosace/models/` returning a type from `base.py`. Weights without a licence get
+   no download address (`url=None`).
 3. Add a `ModelSpec` in `registry.py` with a pinned URL and SHA-256. Keep that file torch-free.
 4. Load checkpoints with `weights_only=True` or safetensors. Never unpickle untrusted files.
 5. Compare the adapter with the original implementation on the same audio.

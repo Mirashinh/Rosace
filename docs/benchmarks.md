@@ -3,6 +3,10 @@
 MacBook Pro M5, 24 GB. Except for the last section, these are costs and timing checks on
 **nonmusical test signals**. No accuracy on real music has been measured yet.
 
+Commercial recordings that served as tests are not named. Song 1 is soft pop with a full band (204 s; the
+"third song" in the first tables), song 2 a freely timed guitar song (361 s; B in the first tables), song 3 pop
+without a real guitar part, and song 4 a fingerstyle cover.
+
 ## Analysis, 100 s of audio, through the app
 
 | Model | Device | Load | Process | Peak memory | Speed |
@@ -139,7 +143,7 @@ output while they are swapped in, and no dropouts at 100% and 50% speed. None of
 
 ## Guitab E25 on one separated guitar
 
-A trial before Milestone 4, on "Risk It All" (204 s, guitar with a full band). There is no correct
+A trial before Milestone 4, on song 1 (204 s, guitar with a full band). There is no correct
 tab to compare with, so these figures say whether the notes *fit the sound*, not whether they are
 right. Code `b2537dc`, weights `883d88c`, threshold 0.45 (the model's own).
 
@@ -165,7 +169,7 @@ A solo guitar recording was mixed with a band without guitar, so the guitar is k
 is what Guitab hears in the clean guitar (601 notes in 120 s). This isolates the loss caused by the
 band and by separation; Guitab's own mistakes on clean guitar come on top.
 
-| Guitar 8 dB below the band, as in "Risk It All" | Found | Right | F1 |
+| Guitar 8 dB below the band, as in song 1 | Found | Right | F1 |
 |---|---|---|---|
 | Demucs guitar | 67% | 75% | 0.71 |
 | Same, threshold 0.25 instead of 0.45 | 77% | 53% | 0.63 |
@@ -192,7 +196,7 @@ Tried in a temporary folder and **not part of the app**: its licence is unclear.
 At 3 dB below the band F1 goes from 0.78 to 0.85. Mixing the band back in at -30 dB does not help.
 The model needs 139 s for a 204 s song on MPS, against about 10 s for Demucs.
 
-"Risk It All" went from 1019 to 643 notes, and 518 old notes disappeared. At the pitch of 334 of
+Song 1 went from 1019 to 643 notes, and 518 old notes disappeared. At the pitch of 334 of
 them another instrument is louder than the guitar, mostly after 1:00 when more instruments join, so
 they were probably not guitar. At the other 184 the guitar is the loudest: some of those may be
 real notes that are now missing.
@@ -216,7 +220,7 @@ Known guitar, 8 dB below the band. "Found" counts notes that both models hear in
 
 The last row is unfair to MuScriptor: the mix is two unrelated songs, not music as it was trained on.
 
-"Risk It All", a real song. A sixteenth lasts 175 ms, so random notes would be within 35 ms 40% of the time.
+Song 1, a real song. A sixteenth lasts 175 ms, so random notes would be within 35 ms 40% of the time.
 
 | | Notes | Clear in the guitar | Within 35 ms of a sixteenth |
 |---|---|---|---|
@@ -253,7 +257,7 @@ Rhythm, strings and frets have not been compared with a correct tab.
 
 ## Why the first tabs were worse than Guitab
 
-"Risk It All" from the Demucs guitar. The referee is what Guitab and MuScriptor hear in the cleaner
+Song 1 from the Demucs guitar. The referee is what Guitab and MuScriptor hear in the cleaner
 BS-RoFormer SW guitar, which is a better guess, not the truth.
 
 | | 0:00 to 1:00, few instruments | 1:00 to the end, full band |
@@ -270,7 +274,7 @@ guitar: there the first combination scored better (F1 0.83 against 0.80).
 
 ## From notes to tab
 
-"Risk It All" with BS-RoFormer SW. The notes of the listening file the owner liked, against the tab.
+Song 1 with BS-RoFormer SW. The notes of the listening file the owner liked, against the tab.
 
 | | Tab before | Tab now |
 |---|---|---|
@@ -289,11 +293,11 @@ give better tabs? It finds notes with the GAPS guitar checkpoint and places them
 own search. Its cloud review was left out. Measured 2026-12-25.
 
 Three known guitars of 90 s, 3 and 8 dB below a band without guitar. A and B have the band of the
-earlier tests; C has the band of "Risk It All", with trumpets and strings. "Missing": heard by at least
+earlier tests; C has the band of song 1, with trumpets and strings. "Missing": heard by at least
 two of four models in the clean guitar, but not in the tab. "Wrong": none of the four hears it there.
 The fourth model, Basic Pitch, is only a referee. Settings were tuned on A. Both volumes are added up.
 
-| Missing / wrong notes | A | B | C | "Risk It All" |
+| Missing / wrong notes | A | B | C | Song 1 |
 |---|---|---|---|---|
 | **Demucs** Guitab | 278 / 141 | 554 / 209 | 276 / 264 | 145 / 476 |
 | MuScriptor | 200 / 442 | 412 / 349 | 258 / 212 | 110 / 726 |
@@ -310,7 +314,7 @@ The fourth model, Basic Pitch, is only a referee. Settings were tuned on A. Both
 | Any two of the three | 190 / 7 | 374 / 54 | 178 / 9 | 39 / - |
 | Best rule with all three | 123 / 48 | 205 / 208 | 94 / 42 | 31 / - |
 
-For "Risk It All" the reference is the BS-RoFormer SW guitar itself, so "wrong" cannot be counted there.
+For song 1 the reference is the BS-RoFormer SW guitar itself, so "wrong" cannot be counted there.
 Best rule, Demucs: two of three, a GAPS attack of at least 0.4, and at least 0.1 if only the other two
 hear it. Best rule, BS-RoFormer SW: every note, unless GAPS hears no trace of it (below 0.005). That
 last limit was chosen after B and C had been seen, so its results there are a little flattering.
@@ -323,7 +327,7 @@ last limit was chosen after B and C had been seen, so its results there are a li
   on the song, where it falls from 168 to 152.
 - GAPS places attacks most evenly: the middle half of its starts lies within 8 to 13 ms, against 17 to
   21 ms for MuScriptor. After rounding to sixteenths this makes no difference to the written rhythm.
-- One fault of the current tab: at 0:17.8 of "Risk It All" an A7 is rolled over 0.35 s. Guitab, GAPS and
+- One fault of the current tab: at 0:17.8 of song 1 an A7 is rolled over 0.35 s. Guitab, GAPS and
   Basic Pitch hear that; MuScriptor reports one block 0.1 s early, and the tab contains both.
 
 **Not integrated.** The bar was fewer missing and not more wrong notes everywhere, and it is not met.
@@ -337,10 +341,10 @@ same notes on both.
 
 | | Hand travel, frets | Leaps over 4 frets | Same pitch on another string within 6 s |
 |---|---|---|---|
-| "Risk It All", 641 notes: ours | 66 | 2 | 44 |
+| Song 1, 641 notes: ours | 66 | 2 | 44 |
 | Ours without Guitab's strings | 43 | 2 | 15 |
 | Theirs | 59 | 2 | 39 |
-| "Last Christmas", 2226 notes: ours | 278 | 14 | 247 |
+| Song 2, 2226 notes: ours | 278 | 14 | 247 |
 | Ours without Guitab's strings | 276 | 12 | 205 |
 | Theirs | 516 | 27 | 465 |
 
@@ -352,8 +356,8 @@ and 17. If Guitab is ever dropped, their search is the better start.
 
 ## Strumming with Klangio
 
-**Same as the original.** On 47 s of the "Risk It All" guitar, the reduced network and the original code
-give identical stroke scores. All 927 strokes that the original finds in "Last Christmas" are found
+**Same as the original.** On 47 s of the song 1 guitar, the reduced network and the original code
+give identical stroke scores. All 927 strokes that the original finds in song 2 are found
 here at the same time; 16 pairs of a down and an up within 50 ms are joined.
 
 **Time.** On the CPU 12 s for 204 s and 21 s for 361 s, plus 0.4 s to load and 1.4 GB of memory. MPS is
@@ -373,7 +377,7 @@ is the share of the strokes found with the right direction:
 So the model expects the usual alternation. Synthetic strings are not a guitar, and it may do better on
 a real one; that is not measured here.
 
-**What separation costs.** 120 s of the solo guitar of "Last Christmas" mixed with a band without
+**What separation costs.** 120 s of the solo guitar of song 2 mixed with a band without
 guitar. The reference is what the model hears in the clean guitar, not the truth. Strummed bars only,
 103 strokes:
 
@@ -390,14 +394,14 @@ and 82% in every range of scores. A threshold would not help.
 
 | | Strokes reported | Shown | Bars that count as strummed |
 |---|---|---|---|
-| Last Christmas (solo guitar) | 911 | 89 | 13 of 122: 45, 61, 77-78, 85-87, 93-94, 96, 101-103 |
-| Risk It All, BS-RoFormer SW | 282 | 17 | 3 of 63: 39-40, 47 |
-| Risk It All, Demucs | 403 | 0 | none: the tab misses the chords of bar 47 |
-| That's What I Like (no guitar) | 1 | 0 | none |
+| Song 2 (solo guitar) | 911 | 89 | 13 of 122: 45, 61, 77-78, 85-87, 93-94, 96, 101-103 |
+| Song 1, BS-RoFormer SW | 282 | 17 | 3 of 63: 39-40, 47 |
+| Song 1, Demucs | 403 | 0 | none: the tab misses the chords of bar 47 |
+| Song 3 (no guitar) | 1 | 0 | none |
 
-In the strummed bars of "Last Christmas" 43 of 46 strokes on a beat go down, and 32 of 41 between beats
+In the strummed bars of song 2 43 of 46 strokes on a beat go down, and 32 of 41 between beats
 go up. The model does not know the beats, so this is a good sign, but the expected alternation would
-look the same. Bar 47 of "Risk It All" is six down strokes in eighths and then down, up, down, up.
+look the same. Bar 47 of song 1 is six down strokes in eighths and then down, up, down, up.
 Bars 39 and 40 hold a few separate chords, which may just as well be plucked. **Nobody has checked any
 of this by ear or by watching a hand.**
 
@@ -405,7 +409,7 @@ of this by ear or by watching a hand.**
 
 The automatic tabs of both guitar songs are identical to those before this change, with both readings
 and both ways to read the beats. Changing the tuning recomputes a 361 s tab in 0.2 s. "Half step down"
-with a capo on fret 1 gives the same tab of "Risk It All" as standard tuning, as it should. A Guitar Pro
+with a capo on fret 1 gives the same tab of song 1 as standard tuning, as it should. A Guitar Pro
 file saved from the app and read back has the tuning, the capo, the strokes and the right pitches. No
 recording in another tuning than standard or Drop D was available.
 
@@ -441,12 +445,12 @@ a guess and not the truth. Found / confirmed, for the notes of Guitab alone:
 
 | | Old, 0.45 as in the app | Old, 0.6 | Fine-tuned, 0.6 |
 |---|---|---|---|
-| "Risk It All", Demucs | 76% / 46% | 67% / 57% | 68% / 56% |
-| "Risk It All", BS-RoFormer SW | 84% / 89% | 73% / 93% | 79% / 87% |
-| "Last Christmas", BS-RoFormer SW | 67% / 73% | 62% / 79% | 63% / 80% |
+| Song 1, Demucs | 76% / 46% | 67% / 57% | 68% / 56% |
+| Song 1, BS-RoFormer SW | 84% / 89% | 73% / 93% | 79% / 87% |
+| Song 2, BS-RoFormer SW | 67% / 73% | 62% / 79% | 63% / 80% |
 
 Most of the difference with the app comes from the threshold, not from the training. Listening files:
-"Guitab test - old" and "- fine-tuned", first 90 s of "Risk It All". **Nobody has judged them yet.**
+"Guitab test - old" and "- fine-tuned", first 90 s of song 1. **Nobody has judged them yet.**
 
 Limits: the bands are not playing with the guitar, although key and tempo were matched for about 70% of the
 mixes. GuitarSet is one acoustic guitar. Demucs learned from MUSDB18's training songs, so its separation of
@@ -472,7 +476,7 @@ One clip (`02_Rock1-90-C#_comp`) also got a generated quick tab, as a first look
 173 of 227 notes found, 159 of them on the right string, and 19 notes that were not played.
 
 ## Strums as one chord (2026-12-25)
-Bars 2 to 9 of the tab that a fingerstyle video shows ("Remember Me", capo 3), copied by eye, against ours.
+Bars 2 to 9 of the tab that a fingerstyle video shows (song 4, capo 3), copied by eye, against ours.
 The rules were adjusted on these same bars, so expect somewhat less on other songs.
 
 | | Before | After | Tab in the video |
@@ -485,6 +489,6 @@ The rules were adjusted on these same bars, so expect somewhat less on other son
 
 On 35 clips of GuitarSet the note F1 went from 0.805 to 0.800: a few notes that only one model hears move to
 the time of the other. Those chords are strummed fast and hardly fell apart before (3 of 1,909 string pairs).
-Of "That's What I Like", which has almost no guitar, more notes became thirty-seconds (102 to 122).
+Of song 3, which has almost no guitar, more notes became thirty-seconds (102 to 122).
 
-What remains of them in "Remember Me" stands mostly in bars where the beat tracker loses the beat.
+What remains of them in song 4 stands mostly in bars where the beat tracker loses the beat.

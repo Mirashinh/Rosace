@@ -8,5 +8,5 @@ You need a Mac with an Apple chip (M1 or newer) and Homebrew (https://brew.sh).
 2. The first start downloads about 1 GB and takes a few minutes. Then Rosace opens in your browser.
 3. Add a song, or paste a YouTube link. The chords appear by themselves.
 
-Your songs stay on your Mac. For private use only: some of the models inside may not be used
+Your songs stay on your Mac (see app/PRIVACY.md). For private use only: some of the models inside may not be used
 commercially. Only add songs you have the right to use.

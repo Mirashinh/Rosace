@@ -38,7 +38,7 @@ Checked on 2026-12-24, Klangio on 2026-12-25. "Verified" means that it ran here,
 | Weights licence | **Unknown** | **CC BY-NC-SA 4.0** | **CC BY-NC 4.0** |
 | Device | MPS, half precision | MPS | MPS, half precision |
 | Verified | Reduced network equals the original exactly | GPU and CPU give the same notes | Timing on test signals; pitches only on real music |
-| Limitations | Slow. Optional. | Solo guitar in standard tuning; weak with other instruments | No strings or frets. Unreliable on the full mix here. |
+| Limitations | Slow. **Not offered for download** since 2026-12-27, because nobody states its licence; used only if the file is already in `weights/`. | Solo guitar in standard tuning; weak with other instruments | No strings or frets. Unreliable on the full mix here. |
 
 ### Klangio strumming
 

@@ -67,7 +67,9 @@
 - [x] Code sorted by role; a package with a launcher
 - [x] iPhone app: chords, player, loop, speed, capo, instruments; songs work without the Mac
 - [x] Read-only iPhone access on the home network, off by default, with a QR code
-- [ ] Try the iPhone app on a real iPhone: touch, camera, lock screen, calls, headphones
+- [x] The iPhone app runs on a real iPhone
+- [ ] Try there: lock screen, calls, headphones, Bluetooth, VoiceOver
+- [x] Review for showing it to others: licence, notices, privacy, security, automatic checks
 - [ ] Somebody who has never seen it uses it, while we watch
 
 ## Waiting for a real recording

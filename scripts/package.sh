@@ -9,6 +9,7 @@ mkdir -p build/Rosace/app/frontend
 git archive HEAD backend | tar x -C build/Rosace/app
 rm -rf build/Rosace/app/backend/tests
 cp -R frontend/dist build/Rosace/app/frontend/dist
+cp LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md SECURITY.md build/Rosace/app/
 cp scripts/Rosace.command scripts/START-HERE.txt build/Rosace/
 (cd build && zip -qry Rosace.zip Rosace)
 rm -rf build/Rosace

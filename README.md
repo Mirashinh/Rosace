@@ -1,15 +1,35 @@
-# Rosace
+<p align="center"><img src="frontend/public/icon.svg" width="88" alt=""></p>
+<h1 align="center">Rosace</h1>
+<p align="center">Add a song, see its chords. A local-first practice app for guitarists, on Mac and iPhone.</p>
 
-Add a song and see its chords. Rosace shows which chord to play now and which one comes next, in time with
-the music. Slow a song down, loop the hard part, take the guitar out and play it yourself.
+![The chords of a song in Rosace on a Mac](docs/images/chords.jpg)
 
-Everything runs on your Mac. Recordings are never uploaded: they only go to an [iPhone](#on-your-iphone) that you
-connect yourself, over your own Wi-Fi. The internet is used only to download models once,
-when you paste a YouTube link, and for the optional [AI review](#ai-review-of-a-tab).
+Rosace listens to a recording and shows which chord to play now and which comes next, in time with the music. Slow
+the song down, loop the hard part, take the guitar out and play it yourself. Up to six neural networks run on the
+Mac itself: recordings are never uploaded.
+
+| | |
+|---|---|
+| **Chords and beats** | 170 kinds of chords, bars and tempo, without assuming 4/4 or a steady tempo |
+| **Practice** | 25 to 150% speed at the same pitch, exact loops, metronome, capo, video in time with the sound |
+| **Instruments** | Six separated parts with a mixer: only the guitar, or everyone but the guitar |
+| **Tab** | A first draft from two models, an editor with a neck, export for Guitar Pro |
+| **iPhone** | A native SwiftUI app that plays songs without the Mac, once they were opened |
+
+<details><summary>The first draft of its tab, as Guitab heard it</summary>
+
+![A generated tab in Rosace](docs/images/tab.jpg)
+
+</details>
+
+<p align="center">
+  <img src="ios/screenshots/song-large-light.png" width="240" alt="The iPhone app, light">
+  <img src="ios/screenshots/song-loop-large-dark.png" width="240" alt="A loop in the iPhone app, dark">
+</p>
 
 ## Start
 
-Needs an Apple Silicon Mac with [Homebrew](https://brew.sh).
+Needs a Mac with an Apple chip and [Homebrew](https://brew.sh).
 
 ```bash
 brew install uv node ffmpeg
@@ -19,99 +39,60 @@ brew install uv node ffmpeg
 ./run.sh
 ```
 
-The first start installs project-local dependencies (PyTorch is the largest). The app then
-opens at http://127.0.0.1:8321. Stop it with Ctrl+C. The first analysis downloads 45 MB of
-models; after that, everything except YouTube links works offline.
+The first start installs its dependencies inside the project (about 1 GB, mostly PyTorch) and opens
+http://127.0.0.1:8321. The first song downloads 45 MB of models. After that it works offline.
 
-## Use
+No song at hand? The pictures above show one from GuitarSet. Any recording of [GuitarSet](https://zenodo.org/records/3371780) is free to use (CC BY 4.0), and Rosace
+shows its true tab next to the generated one. How everything works: [guide](docs/guide.md).
 
-- **Add a song**: a file (MP3, WAV, FLAC, M4A, MP4), dropped on the window or chosen, or a YouTube link. The
-  chords appear by themselves. Only add songs you have the right to use: downloading is generally against
-  YouTube's terms, and copyright still applies.
-- **Simple** shows the chords as people play them, **Beginner** only major and minor ones. With a **capo**, the
-  diagrams show the shapes to play.
-- Drag across bars or the waveform to loop them. Click to go somewhere. A video plays in time with the sound.
-- The button at the top right opens **sound and guitar**: hear everyone, only the guitar, or everyone but the
-  guitar; metronome; tuning. All guitars stay together: lead and rhythm are not separated.
-- **Tab** writes the guitar part note by note, when you ask for it. It is a first draft: some notes will be
-  missing or wrong, and pale ones are less certain. An arrow marks a chord that is strummed. It can be saved
-  for Guitar Pro.
-- **Edit** corrects a tab. Click a place, then the fret on the neck, and hear it. Drag a note to move it, copy a
-  bar over another, undo everything. Your changes stay when you change the tuning or make a new tab.
-- **Advanced**, folded away in the same panel, shows which models listened and offers others, other readings of
-  the beats, strumming, and the AI review.
-- Recordings from [GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0) show their original tab.
+## How it is built
 
-Chord recognition makes mistakes, mostly on sevenths, suspensions and inversions.
-
-## On your iPhone
-
-An app for iPhone shows the chords and plays the songs, also without the Mac once a song was opened.
-[How to install and connect it](ios/README.md). In short: turn it on in Settings, under iPhone, and scan the code.
-
-- It is off until you turn it on, and off again when Rosace restarts.
-- A connected iPhone can read songs, chords and sound, and change nothing. You can remove it in Settings.
-- What is sent is **not encrypted**. Use it on a network you trust, such as at home.
-
-## Give it to a friend
-
-```bash
-./scripts/package.sh
+```
+Browser: React, TypeScript ── /api, events ── Python: FastAPI, SQLite ── one process per model: PyTorch
+  one audio clock, WebAssembly                  cache, pure functions       Beat This!, ChordMini, Demucs, ...
+                                                      │
+iPhone: SwiftUI, AVAudioEngine ── read-only, paired ──┘
 ```
 
-This makes `build/Rosace.zip` (3 MB). It contains the app and nothing of yours. Your friend needs a Mac with an
-Apple chip and Homebrew, and starts it with a double-click. For private use: several models may not be used
-commercially, and some are not included at all (see [models](docs/model_registry.md)).
+Decisions worth a look, each with its reasons in [decisions.md](docs/decisions.md):
 
-## Where things are
+- **What a model says is never changed.** Raw predictions are stored; bars, chord levels and tabs are pure functions of
+  them. A better rule improves every song at once, without running a model again.
+- **Results are cached by content:** audio, model, version, checkpoint, settings and everything upstream. Another
+  chord model never repeats a separation.
+- **One clock.** Everything that moves is calculated from the audio hardware's time, within 1 ms of the sound. Six
+  instruments go through one stretch processor, so they cannot drift apart.
+- **One process per model.** Memory is freed, a crash stays contained, and cancelling is a kill.
+- **Untrusted by default:** model files, recordings, links, websites and AI answers. See [SECURITY.md](SECURITY.md).
 
-| Path | Contents |
-|---|---|
-| `data/library` | Imported recordings: original, decoded audio, waveform and silent video |
-| `data/analysis` | Raw model predictions |
-| `data/rosace.db` | Library and analysis metadata |
-| `weights/` | Model weights |
+[Architecture](docs/architecture.md) · [models](docs/model_registry.md) · [measurements](docs/benchmarks.md) ·
+[roadmap](ROADMAP.md)
 
-None of this enters Git. Documentation: [architecture](docs/architecture.md),
-[decisions](docs/decisions.md), [models](docs/model_registry.md),
-[measurements](docs/benchmarks.md), [roadmap](ROADMAP.md).
+## What was measured, and what was not
 
-## A second opinion for tabs
+- The ChordMini adapter gives the same answer as the original on 853 of 853 frames.
+- On test mixes with a known guitar, the tab model scores a note F1 of 0.83 after Demucs and 0.92 after a cleaner
+  separator, [which Rosace may not hand out](docs/decisions.md#47-ready-to-be-shown-to-others). A night of fine-tuning
+  added only 1.3%, so [that is not used](docs/decisions.md#37-the-fine-tuned-guitab-is-not-part-of-the-app).
+- 360 of 360 GuitarSet clips are recognised by their sound, also as MP3.
+- **Not measured:** the accuracy of chords and tabs on commercial songs. There was no correct answer to compare with.
+  Expect mistakes, mostly on sevenths, suspensions and inversions, and treat a tab as a draft.
 
-MuScriptor checks the notes and finds missing ones. Its makers ask you to accept a non-commercial
-licence: do that on [its page](https://huggingface.co/MuScriptor/muscriptor-medium), download
-`model.safetensors` (1.2 GB) there, and save it as `weights/muscriptor-medium.safetensors`. Without
-it, tabs come from Guitab alone.
-
-## AI review of a tab
-
-Optional, and off until you use it. An OpenAI model checks the draft and proposes corrections, paid for
-by the limits of your own ChatGPT plan. It **cannot hear** the recording: OpenAI does not accept audio
-this way, so it gets a picture of the sound. Whether tabs get better has not been measured.
-
-1. Make a tab. Then press **Review** under "AI review" in the panel on the right.
-2. Press **Continue with ChatGPT**. Your browser opens OpenAI's page: sign in and allow it.
-3. Choose the bars at the playhead or the whole song, and press **Send and review**.
-
-- **Sent to OpenAI:** the draft notes with their times, bars, chords, tuning and capo; a picture of the
-  isolated guitar's sound; and still frames if the song has a video, unless you switch them off.
-- **Not sent:** audio, title, artist, files.
-- **Requests:** at most two for every 15 seconds. A song of 3:24 needs up to 28.
-
-Changed notes are green. **Combined** shows your draft again: it is never overwritten. A review that
-stops keeps what is finished, and **Go on** does the rest. Sign out in Settings; the sign-in is kept in
-the macOS Keychain. `ROSACE_OFFLINE=1` switches all of this off.
-
-## If YouTube links stop working
-
-YouTube changes often. Update the downloader, then restart Rosace:
+## Test
 
 ```bash
-uv lock --project backend --upgrade-package yt-dlp
+cd backend && uv run pytest -m "not model" && uv run ruff check .
+cd frontend && npm test && npm run build
+cd ios/RosaceKit && swift test
 ```
 
-## Licences
+Without `-m "not model"` the real networks run too, if their weights are there.
 
-Beat This! and ChordMini come from MIT-licensed repositories, Klangio's strumming model from an
-Apache 2.0 one. The code of Demucs is MIT, but its author believes the weights are for
-non-commercial use only. Guitab and MuScriptor have non-commercial weights, and the licence of BS-RoFormer SW is unknown; see the [registry](docs/model_registry.md).
+## Privacy, security and licences
+
+- **[Privacy](PRIVACY.md):** no account, no server, no analytics. It lists every moment when the internet is used.
+- **[Security](SECURITY.md):** what is protected, what is not, and how to report a problem.
+- **Licence:** the code is [MIT](LICENSE). **The models are not**: Guitab, MuScriptor and probably Demucs are for
+  non-commercial use only. A commercial product would have to replace them. All of it is listed in
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Only add recordings that you have the right to use.
