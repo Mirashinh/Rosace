@@ -23,6 +23,7 @@ __pycache__/
 xcuserdata/
 
 # Local
+/ios/Local.xcconfig
 .DS_Store
 .env
 .env.*

@@ -29,7 +29,7 @@ again: your songs and the connection to the Mac stay. With a paid developer acco
 ## Connect it to Rosace
 
 1. On the Mac, open Rosace, then **Settings**, then **iPhone**, and turn it on.
-2. On the iPhone, open Rosace, press **Scan the code**, and point it at the screen of the Mac.
+2. On the iPhone, open **Rosace** (not the Camera app, which cannot read this code), press **Scan the code**, and point it at the screen of the Mac.
 3. The iPhone asks whether Rosace may find devices on your local network. **Allow** it: without that it cannot
    reach your Mac. You can change it later in Settings, Privacy & Security, Local Network.
 
@@ -63,6 +63,8 @@ cd ios/RosaceKit && swift test                  # ROSACE_SOUND=1 also uses the s
 cd ios && xcodebuild -project Rosace.xcodeproj -scheme Rosace -sdk iphoneos \
   -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 ```
+
+Your Apple team can stay out of Git: put `DEVELOPMENT_TEAM = ...` in `ios/Local.xcconfig`.
 
 The chord rules exist twice, in TypeScript and in Swift. `frontend/src/music/iphone.test.ts` writes down the
 answers of the first, and `swift test` compares the second with them.
