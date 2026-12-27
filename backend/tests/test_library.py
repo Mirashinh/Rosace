@@ -97,3 +97,16 @@ def test_other_websites_are_refused(client):
     assert client.get("/api/songs", headers={"Origin": "https://evil.example"}).status_code == 403
     assert client.get("/api/songs", headers={"Host": "evil.example"}).status_code == 403
     assert client.get("/api/songs", headers={"Origin": "http://localhost:5173"}).status_code == 200
+
+
+def test_websites_cannot_show_or_load_the_app(client):
+    page = client.get("/api/health")
+    assert page.headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+    # A picture on a website sends no origin, only where the request comes from.
+    picture = {"sec-fetch-site": "cross-site", "sec-fetch-dest": "image"}
+    refused = client.get("/api/songs", headers=picture)
+    assert refused.status_code == 403 and refused.headers["x-frame-options"] == "DENY"
+    link = {"sec-fetch-site": "cross-site", "sec-fetch-dest": "document"}
+    assert client.get("/api/health", headers=link).status_code == 200
+    assert client.get("/docs").status_code == 404

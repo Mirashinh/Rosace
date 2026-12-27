@@ -27,6 +27,42 @@ from .review.reviewer import ChatGPTReviewer, Reviewer
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 
+# What the page may load: only what this app serves. WebAssembly stretches time, alphaTab and the
+# sound worklet start from blobs, and React sets styles on elements. "frame-ancestors" stops a
+# website from showing Rosace invisibly and having you click in it.
+PAGE_RULES = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval' blob:",
+        "worker-src 'self' blob:",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data: blob:",
+        "media-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+    ]
+)
+SAFETY = {
+    "Content-Security-Policy": PAGE_RULES,
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+def _from_another_site(request: Request) -> bool:
+    """A picture or a script on a website sends no origin, but the browser says where it is from.
+    Following a link to Rosace is fine."""
+    headers = request.headers
+    return (
+        headers.get("sec-fetch-site") == "cross-site"
+        and headers.get("sec-fetch-dest") != "document"
+    )
+
 
 def create_app(
     settings: Settings | None = None,
@@ -57,7 +93,10 @@ def create_app(
         await chatgpt.cancel_sign_in()
         await jobs.stop()
 
-    app = FastAPI(title="Rosace", version=__version__, lifespan=lifespan)
+    # No documentation pages: they would load scripts from the internet.
+    app = FastAPI(
+        title="Rosace", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None
+    )
     app.state.services, app.state.phone = services, phone
 
     @app.middleware("http")
@@ -65,9 +104,12 @@ def create_app(
         """Any website you visit can send requests to localhost. Refuse them."""
         host = urlsplit(f"//{request.headers.get('host', '')}").hostname
         origin = request.headers.get("origin")
-        if host not in LOCAL_HOSTS or (origin and urlsplit(origin).hostname not in LOCAL_HOSTS):
-            return JSONResponse({"detail": "Rosace only answers this computer"}, 403)
-        return await call_next(request)
+        elsewhere = origin and urlsplit(origin).hostname not in LOCAL_HOSTS
+        if host not in LOCAL_HOSTS or elsewhere or _from_another_site(request):
+            return JSONResponse({"detail": "Rosace only answers this computer"}, 403, SAFETY)
+        response = await call_next(request)
+        response.headers.update(SAFETY)
+        return response
 
     @app.exception_handler(LookupError)
     async def not_found(_: Request, error: LookupError):
