@@ -7,7 +7,6 @@ from importlib import import_module
 from .base import AnalysisKind, ModelSpec, WeightFile
 
 _CHORDMINI_COMMIT = "aa6e3a8d7b017f082fd2aaff9329d5c26af49c03"
-_ROFORMER_WEIGHTS_COMMIT = "a443a2985534b3bc815ef54a5d446c6a0390f974"
 _GUITAB_COMMIT = "b2537dcd1ad68fa2c1cde35496a353b0a33081d6"
 _GUITAB_WEIGHTS_COMMIT = "883d88c9f134ca8a0db3659fc26656fd027407eb"
 _MUSCRIPTOR_WEIGHTS_COMMIT = "f32236969308476e01fd3aae67357de5feb05a2d"
@@ -103,13 +102,12 @@ MODELS: dict[str, ModelSpec] = {
             kind="stems",
             name="BS-RoFormer SW",
             description="A cleaner guitar and better tabs than Demucs, but several times slower."
-            " Its licence is unclear: for private use only.",
+            " Nobody states its licence, so Rosace does not offer it for download.",
             adapter="rosace.models.roformer:RoformerSeparator",
             version="fixed",
             adapter_version=1,
             weights=WeightFile(
-                url="https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed/resolve/"
-                f"{_ROFORMER_WEIGHTS_COMMIT}/BS-Rofo-SW-Fixed.ckpt",
+                url=None,  # without a licence, we may not tell people to download it
                 filename="bs-roformer-sw.ckpt",
                 sha256="24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e",
                 size_bytes=699_412_152,

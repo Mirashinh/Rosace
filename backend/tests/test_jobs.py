@@ -383,3 +383,19 @@ def test_a_licence_to_accept_is_explained(tmp_path):
 
 def test_worker_command_is_the_real_one():
     assert jobs_module.WORKER[-1] == "rosace.analysis.worker"
+
+
+def test_a_model_without_a_licence_is_never_offered(tmp_path):
+    spec = MODELS["bs-roformer-sw"]
+    settings = Settings(tmp_path / "data", tmp_path / "weights", offline=False)
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+
+        def offered() -> list[str]:
+            return [m["id"] for m in client.get("/api/health").json()["models"]]
+
+        assert spec.id not in offered() and DEFAULT_MODEL["stems"] in offered()
+        with pytest.raises(WeightsError, match="licence is unknown"):
+            ensure_weights(spec, settings.weights_dir, False, lambda *_: None)
+        with (settings.weights_dir / spec.weights.filename).open("wb") as file:
+            file.truncate(spec.weights.size_bytes)  # somebody who already has it keeps it
+        assert spec.id in offered()

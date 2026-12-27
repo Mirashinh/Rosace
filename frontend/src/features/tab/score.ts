@@ -38,7 +38,8 @@ export function makeSettings(): alphaTab.Settings {
     settings.notation.elements.set(element, false);
   }
   const look = settings.display.resources;
-  look.staffLineColor = color('faint', 110);
+  // alphaTab's name is drawn in this colour too, and its licence asks that it stays visible.
+  look.staffLineColor = color('faint', 190);
   look.barSeparatorColor = color('faint');
   look.barNumberColor = color('faint');
   look.mainGlyphColor = color('ink');

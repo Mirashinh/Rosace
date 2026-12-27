@@ -28,6 +28,7 @@ export interface LibrarySlice {
   importFiles(files: File[]): Promise<void>;
   /** Import a YouTube video. Tells whether it worked. */
   importLink(link: string): Promise<boolean>;
+  acceptYouTubeTerms(): void;
   openSong(id: string): Promise<void>;
   updateSong(id: string, change: SongChange): Promise<void>;
   deleteSong(id: string): Promise<void>;
@@ -101,6 +102,8 @@ export const createLibrary = (set: Set, get: Get): LibrarySlice => ({
       set({ importing: null });
     }
   },
+
+  acceptYouTubeTerms: () => set({ knowsYouTubeTerms: true }),
 
   async openSong(id) {
     const song = get().songs.find((s) => s.id === id);

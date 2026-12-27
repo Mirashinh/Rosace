@@ -36,57 +36,93 @@ function ChooseFile({ onChosen }: { onChosen?: () => void }) {
   const importFiles = useApp((s) => s.importFiles);
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        aria-label="Song files"
-        accept={ACCEPTED}
-        multiple
-        hidden
-        onChange={(event) => {
-          const files = [...(event.target.files ?? [])];
-          event.target.value = ''; // allow choosing the same file again
-          if (files.length) void importFiles(files).then(onChosen);
-        }}
-      />
-      <Button tone="primary" size="large" className="w-full" onClick={() => input.current?.click()}>
-        <FileMusic size={17} /> Choose a file
-      </Button>
+        <input
+          ref={input}
+          type="file"
+          aria-label="Song files"
+          accept={ACCEPTED}
+          multiple
+          hidden
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = ''; // allow choosing the same file again
+            if (files.length) void importFiles(files).then(onChosen);
+          }}
+        />
+        <Button tone="primary" size="large" className="w-full" onClick={() => input.current?.click()}>
+          <FileMusic size={17} /> Choose a file
+        </Button>
     </>
   );
 }
 
 function PasteLink({ onAdded }: { onAdded?: () => void }) {
   const importLink = useApp((s) => s.importLink);
+  const knowsTerms = useApp((s) => s.knowsYouTubeTerms);
   const [link, setLink] = useState('');
+  const [asking, setAsking] = useState(false);
+  const add = () => void importLink(link).then((worked) => worked && onAdded?.());
   return (
-    <form
-      className="relative"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (link.trim()) void importLink(link).then((worked) => worked && onAdded?.());
-      }}
-    >
-      <Link2 size={16} aria-hidden className="absolute top-1/2 left-4 -translate-y-1/2 text-faint" />
-      <input
-        type="text"
-        inputMode="url"
-        spellCheck={false}
-        aria-label="YouTube link"
-        placeholder="Paste a YouTube link"
-        value={link}
-        onChange={(event) => setLink(event.target.value)}
-        className="h-11 w-full rounded-full bg-raised pr-12 pl-11 text-[14px] outline-none select-text placeholder:text-faint focus:ring-2 focus:ring-rose"
-      />
-      <IconButton
-        type="submit"
-        label="Add from YouTube"
-        disabled={!link.trim()}
-        className="absolute top-1.5 right-1.5 bg-rose-fill text-on-rose enabled:hover:bg-rose-deep enabled:hover:text-on-rose disabled:bg-transparent disabled:text-faint"
+    <>
+      {asking && <YouTubeTerms onClose={() => setAsking(false)} onAgree={add} />}
+      <form
+        className="relative"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!link.trim()) return;
+          if (knowsTerms) add();
+          else setAsking(true);
+        }}
       >
-        <ArrowRight size={16} />
-      </IconButton>
-    </form>
+        <Link2 size={16} aria-hidden className="absolute top-1/2 left-4 -translate-y-1/2 text-faint" />
+        <input
+          type="text"
+          inputMode="url"
+          spellCheck={false}
+          aria-label="YouTube link"
+          placeholder="Paste a YouTube link"
+          value={link}
+          onChange={(event) => setLink(event.target.value)}
+          className="h-11 w-full rounded-full bg-raised pr-12 pl-11 text-[14px] outline-none select-text placeholder:text-faint focus:ring-2 focus:ring-rose"
+        />
+        <IconButton
+          type="submit"
+          label="Add from YouTube"
+          disabled={!link.trim()}
+          className="absolute top-1.5 right-1.5 bg-rose-fill text-on-rose enabled:hover:bg-rose-deep enabled:hover:text-on-rose disabled:bg-transparent disabled:text-faint"
+        >
+          <ArrowRight size={16} />
+        </IconButton>
+      </form>
+    </>
+  );
+}
+
+/** Shown once, before the first link. */
+function YouTubeTerms({ onClose, onAgree }: { onClose: () => void; onAgree: () => void }) {
+  const accept = useApp((s) => s.acceptYouTubeTerms);
+  return (
+    <Dialog title="Is this your video?" onClose={onClose}>
+      <p className="text-left leading-relaxed text-muted">
+        YouTube’s terms do not allow downloading, unless YouTube or the owner of the video permits it.
+        Copyright applies too. Go on only with your own videos, or those you have permission for.
+      </p>
+      <div className="flex justify-end gap-2 pt-5">
+        <Button autoFocus onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          tone="primary"
+          onClick={() => {
+            accept();
+            onClose();
+            onAgree();
+          }}
+        >
+          I have the right to use it
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 

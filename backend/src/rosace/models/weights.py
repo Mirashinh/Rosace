@@ -42,6 +42,9 @@ def ensure_weights(spec: ModelSpec, weights_dir: Path, offline: bool, progress: 
             f" download model.safetensors there, and save it as weights/{spec.weights.filename}."
         )
 
+    if not spec.weights.url:
+        raise WeightsError(f"{spec.name} is not part of Rosace, because its licence is unknown.")
+
     partial = target.with_name(f"{target.name}.{uuid.uuid4().hex[:8]}.part")
     try:
         request = urllib.request.Request(spec.weights.url, headers={"User-Agent": "python-urllib"})

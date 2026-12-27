@@ -18,6 +18,8 @@ export interface Preferences {
   tabReading: TabReading;
   showStrums: boolean;
   lastSongId: string | null;
+  /** Whether somebody read what YouTube allows. Asked before the first link. */
+  knowsYouTubeTerms: boolean;
 }
 
 const DEFAULTS: Preferences = {
@@ -34,6 +36,7 @@ const DEFAULTS: Preferences = {
   tabReading: 'combined',
   showStrums: true,
   lastSongId: null,
+  knowsYouTubeTerms: false,
 };
 const KEY = 'rosace';
 const EARLIER_KEY = 'guitar-ai';

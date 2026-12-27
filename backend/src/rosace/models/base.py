@@ -29,7 +29,7 @@ ProgressFn = Callable[[str, float | None], None]
 
 @dataclass(frozen=True)
 class WeightFile:
-    url: str
+    url: str | None  # None: used if the file is there, never downloaded
     filename: str
     sha256: str
     size_bytes: int

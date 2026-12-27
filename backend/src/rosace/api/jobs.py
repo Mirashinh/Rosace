@@ -39,6 +39,8 @@ def health(s: S) -> Health:
             manual_page=spec.manual_page,
         )
         for spec in MODELS.values()
+        # Without an address there is nothing to offer to somebody who does not have the file.
+        if spec.weights.url or is_installed(spec, s.settings.weights_dir)
     ]
     status = "ok" if ffmpeg else "degraded"
     return Health(status=status, version=__version__, ffmpeg=ffmpeg, models=models)
