@@ -187,9 +187,11 @@ class ReviewManager:
             log.error("The review failed: %s", type(problem).__name__)
             error = "Something unexpected went wrong. What is finished is kept."
         finally:
-            self._running = None
+            # The reason first: whoever looks in between must not find a stop without one.
             with suppress(Exception):  # the song may have been deleted meanwhile
                 archive.explain(running.review.id, error)
+            self._running = None
+            with suppress(Exception):
                 self.on_change(self._describe(draft))
 
     def _stage(self, running: _Running, text: str) -> None:

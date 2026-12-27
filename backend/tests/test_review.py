@@ -660,6 +660,23 @@ def test_trouble_pauses_the_review_and_it_can_go_on(ready, trouble, words):
     assert len(ready.openai.asked("/responses")) == 2  # the finished passage is not paid twice
 
 
+def test_a_review_never_looks_stopped_without_its_reason(ready, monkeypatch):
+    manager = ready.client.app.state.services.reviews
+    archive, seen = manager._store.reviews, []
+    write = archive.explain
+
+    def explain(review_id, error):
+        if error:
+            seen.append(manager.state(ready.song).status)
+        write(review_id, error)
+
+    monkeypatch.setattr(archive, "explain", explain)
+    ready.openai.answers = [(429, {"error": {"code": LIMIT}})]
+    ready.review()
+    assert ready.finished()["error"]
+    assert seen == ["running"]
+
+
 def test_a_busy_service_is_asked_again_a_few_times(ready):
     busy = (503, {"error": {"code": "subscription_sharing_usage_unavailable"}})
     ready.openai.answers = [busy, busy]
