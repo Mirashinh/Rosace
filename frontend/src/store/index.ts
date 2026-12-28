@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { mediaUrl } from '@/api/session';
 import type { Job, Measure, WrittenTab } from '@/api/types';
 import { createAnalysis, type AnalysisSlice } from './analysis';
 import { createLibrary, type LibrarySlice } from './library';
@@ -61,7 +62,7 @@ export function startApp(): () => void {
 
 function listenToServer(): () => void {
   const { receiveJob, receiveReview, refreshJobs } = useApp.getState();
-  const events = new EventSource('/api/events');
+  const events = new EventSource(mediaUrl('/api/events'));
   events.onmessage = (event) => receiveJob(JSON.parse(event.data) as Job);
   events.addEventListener('review', (event) => receiveReview(JSON.parse(event.data)));
   events.addEventListener('chatgpt', (event) =>

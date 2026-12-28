@@ -5,7 +5,6 @@ export PATH="/opt/homebrew/bin:$PATH"
 export ROSACE_DATA="$HOME/Library/Application Support/Rosace/data"
 export ROSACE_WEIGHTS="$HOME/Library/Application Support/Rosace/models"
 PORT=8321
-URL="http://127.0.0.1:$PORT"
 
 stop() {
   printf '\n%s\n\n' "$1"
@@ -16,10 +15,6 @@ stop() {
 clear
 printf 'Rosace\n\n'
 [ "$(uname -m)" = arm64 ] || stop "Rosace needs a Mac with an Apple chip (M1 or newer)."
-if curl -sf -m 2 "$URL/api/health" >/dev/null; then
-  open "$URL"
-  exit 0
-fi
 missing=()
 command -v uv >/dev/null || missing+=(uv)
 command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || missing+=(ffmpeg)
@@ -32,10 +27,5 @@ fi
 [ -d backend/.venv ] || echo "First start: downloading about 1 GB. This takes a few minutes, only once."
 uv sync --project backend --no-dev --quiet || stop "The installation did not finish. Check your connection and start Rosace again."
 
-(for _ in $(seq 120); do
-  curl -sf -m 1 -o /dev/null "$URL" && open "$URL" && break
-  sleep 0.5
-done) &
-echo "Rosace runs at $URL"
 echo "Keep this window open while you play. Close it to quit."
 exec uv run --project backend --no-dev rosace --port $PORT

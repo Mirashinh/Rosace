@@ -15,7 +15,9 @@ This is a plain description of what the software does. It is not legal advice.
 | Choices in the interface | Your browser, for `127.0.0.1` |
 | The optional ChatGPT sign-in | The macOS Keychain |
 
-The package for friends keeps `data` and the models in `~/Library/Application Support/Rosace`.
+New source installations keep their library in `~/Library/Application Support/Rosace/data`.
+An existing checkout library is reused by its macOS owner. The package also stores its models in
+`~/Library/Application Support/Rosace`.
 
 Deleting a song in the app also deletes its files and results. To remove everything: sign out of ChatGPT in Settings,
 then delete the folder of Rosace. On an iPhone, deleting the app deletes its songs. Also remove that iPhone in the

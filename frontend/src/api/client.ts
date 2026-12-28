@@ -19,11 +19,12 @@ import type {
   TabReading,
   TuningChoice,
 } from './types';
+import { localFetch, mediaUrl } from './session';
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, init);
+    response = await localFetch(`/api${path}`, init);
   } catch (error) {
     if (init?.signal?.aborted) throw error;
     throw new Error('Rosace is not running. Start it again with ./run.sh');
@@ -107,8 +108,8 @@ export const api = {
       }
     }
   },
-  videoUrl: (id: string) => `/api/songs/${id}/video`,
-  audioUrl: (id: string) => `/api/songs/${id}/audio`,
+  videoUrl: (id: string) => mediaUrl(`/api/songs/${id}/video`),
+  audioUrl: (id: string) => mediaUrl(`/api/songs/${id}/audio`),
   peaks: async (id: string) =>
     new Int8Array(await (await call(`/songs/${id}/peaks`)).arrayBuffer()),
   guitarPeaks: async (id: string) =>
@@ -128,7 +129,7 @@ export const api = {
     request<StrumAnalysis | null>(`/songs/${id}/strums?steady=${steady}`),
   stems: (id: string) => request<StemAnalysis | null>(`/songs/${id}/stems`),
   /** The run is only there to give every separation its own address. */
-  stemUrl: (id: string, stem: StemName, run: string) => `/api/songs/${id}/stems/${stem}/audio?run=${run}`,
+  stemUrl: (id: string, stem: StemName, run: string) => mediaUrl(`/api/songs/${id}/stems/${stem}/audio?run=${run}`),
   beats: (id: string, steady: boolean) =>
     request<BeatAnalysis | null>(`/songs/${id}/beats?steady=${steady}`),
   chords: (id: string, level: ChordLevel) =>

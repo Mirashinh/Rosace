@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import os
+import socket
+import threading
+import webbrowser
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
@@ -19,6 +23,7 @@ from .audio import AudioError
 from .config import PROJECT_ROOT, Settings
 from .db import Database
 from .library import Library
+from .local import LocalSession, lock_library
 from .phone import PORT, PhoneAccess, PhoneError
 from .review.chatgpt import ChatGPT
 from .review.errors import ReviewError
@@ -69,6 +74,7 @@ def create_app(
     chatgpt: ChatGPT | None = None,
     reviewer: Reviewer | None = None,
     phone_port: int = PORT,
+    local_session: LocalSession | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     settings.ensure_dirs()
@@ -102,13 +108,27 @@ def create_app(
     @app.middleware("http")
     async def only_this_computer(request: Request, call_next):
         """Any website you visit can send requests to localhost. Refuse them."""
-        host = urlsplit(f"//{request.headers.get('host', '')}").hostname
+        host = request.headers.get("host", "")
         origin = request.headers.get("origin")
-        elsewhere = origin and urlsplit(origin).hostname not in LOCAL_HOSTS
-        if host not in LOCAL_HOSTS or elsewhere or _from_another_site(request):
+        if local_session:
+            local = host in local_session.hosts and (not origin or origin == f"http://{host}")
+        else:
+            local = urlsplit(f"//{host}").hostname in LOCAL_HOSTS and (
+                not origin or urlsplit(origin).hostname in LOCAL_HOSTS
+            )
+        if not local or _from_another_site(request):
             return JSONResponse({"detail": "Rosace only answers this computer"}, 403, SAFETY)
+        private = request.url.path == "/api" or request.url.path.startswith("/api/")
+        if private and local_session and not local_session.allows(request):
+            return JSONResponse(
+                {"detail": "Open Rosace with its launcher to start a private session."},
+                403,
+                SAFETY,
+            )
         response = await call_next(request)
         response.headers.update(SAFETY)
+        if private:
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.exception_handler(LookupError)
@@ -137,16 +157,45 @@ def create_app(
 def main() -> None:
     parser = argparse.ArgumentParser(prog="rosace")
     parser.add_argument("--port", type=int, default=8321)
+    parser.add_argument("--dev-port", type=int)
+    parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
-    # Localhost only. iPhones have a door of their own, see phone.py.
-    # Open pages hold an event stream, so do not wait for them to close.
-    uvicorn.run(
-        create_app(phone_port=args.port + 1),
-        host="127.0.0.1",
-        port=args.port,
-        log_level="warning",
-        timeout_graceful_shutdown=1,
-    )
+    os.umask(0o077)
+    settings = Settings.from_env()
+    try:
+        with lock_library(settings.data_dir), socket.socket() as listener:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                listener.bind(("127.0.0.1", args.port))
+            except OSError:
+                if args.dev_port:
+                    raise
+                listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            session = LocalSession(port, settings.data_dir, args.dev_port)
+            app = create_app(
+                settings, phone_port=(port + 1 if port < 65535 else PORT), local_session=session
+            )
+            server = uvicorn.Server(
+                uvicorn.Config(
+                    app,
+                    log_level="warning",
+                    access_log=False,
+                    proxy_headers=False,
+                    timeout_graceful_shutdown=1,
+                )
+            )
+            url = session.launch_url(args.dev_port or port)
+            if args.no_open:
+                print(f"Open this private Rosace link: {url}", flush=True)
+            else:
+                launch = threading.Timer(1, webbrowser.open, args=[url])
+                launch.daemon = True
+                launch.start()
+            server.run(sockets=[listener])
+    except (OSError, RuntimeError) as error:
+        parser.exit(1, f"{error}\n")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,13 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
+def default_data_dir() -> Path:
+    legacy = PROJECT_ROOT / "data"
+    if legacy.is_dir() and not legacy.is_symlink() and legacy.stat().st_uid == os.getuid():
+        return legacy
+    return Path.home() / "Library" / "Application Support" / "Rosace" / "data"
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path
@@ -30,7 +37,9 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         return cls(
-            data_dir=Path(os.environ.get("ROSACE_DATA", PROJECT_ROOT / "data")),
+            data_dir=Path(data_dir)
+            if (data_dir := os.environ.get("ROSACE_DATA"))
+            else default_data_dir(),
             weights_dir=Path(os.environ.get("ROSACE_WEIGHTS", PROJECT_ROOT / "weights")),
             offline=os.environ.get("ROSACE_OFFLINE") == "1",
         )
