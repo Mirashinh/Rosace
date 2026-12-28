@@ -27,7 +27,13 @@ Mac itself: recordings are never uploaded.
   <img src="ios/screenshots/song-loop-large-dark.png" width="240" alt="A loop in the iPhone app, dark">
 </p>
 
-## Start
+## Install on Mac
+
+[Download Rosace for Apple Silicon](https://github.com/Mirashinh/Rosace/releases/latest/download/Rosace-macOS-arm64.zip).
+Unzip the archive and double-click `Rosace.command`. The launcher uses [Homebrew](https://brew.sh) to install
+its dependencies and opens a private browser session.
+
+## Running from source
 
 Needs a Mac with an Apple chip and [Homebrew](https://brew.sh).
 
