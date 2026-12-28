@@ -36,7 +36,7 @@ paired SwiftUI app saves opened songs for offline practice.
 ## Engineering
 
 - **Mac interface.** React and TypeScript render the chart and player. A WebAssembly stretch processor uses a shared audio clock so the mixer, metronome, and timeline stay aligned.
-- **Analysis pipeline.** FastAPI coordinates PyTorch models in separate processes. SQLite stores the library, raw predictions, and cached results. Cache keys include the audio, model version, checkpoint, settings, and upstream result.
+- **Analysis pipeline.** FastAPI coordinates PyTorch models in separate processes. SQLite indexes the library and model runs. Files hold raw predictions and cached artifacts. Cache keys include the audio, model version, checkpoint, settings, and upstream result.
 - **Model output and editing.** Raw predictions remain available when display rules change. The app applies chord simplification, bar assembly, and tablature corrections downstream.
 - **Local access.** The launcher authorizes one private browser session. The paired phone uses a separate, read-only interface. [Security model](SECURITY.md) · [Privacy](PRIVACY.md)
 
