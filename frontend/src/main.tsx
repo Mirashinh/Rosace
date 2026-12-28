@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { hasLocalSession } from '@/api/session';
 import { App } from '@/app/App';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
 import './styles/index.css';
@@ -7,7 +8,7 @@ import './styles/index.css';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      {hasLocalSession() ? <App /> : <p>Start Rosace from its launcher to open your library.</p>}
     </ErrorBoundary>
   </StrictMode>,
 );

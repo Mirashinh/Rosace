@@ -40,7 +40,10 @@ brew install uv node ffmpeg
 ```
 
 The first start installs its dependencies inside the project (about 1 GB, mostly PyTorch) and opens
-http://127.0.0.1:8321. The first song downloads 45 MB of models. After that it works offline.
+a private session in your browser. The first song downloads 45 MB of models. After that it works offline.
+
+To give Rosace to a friend, share the app package so they can open it on their Mac. Each macOS account has
+its own library and launch session.
 
 No song at hand? The pictures above show one from GuitarSet. Any recording of [GuitarSet](https://zenodo.org/records/3371780) is free to use (CC BY 4.0), and Rosace
 shows its true tab next to the generated one. How everything works: [guide](docs/guide.md).

@@ -213,12 +213,19 @@ def test_main_listens_on_this_mac_only(monkeypatch, settings):
     from rosace import main
 
     asked = {}
-    monkeypatch.setattr(main, "create_app", lambda **options: options)
-    monkeypatch.setattr(main.uvicorn, "run", lambda app, **options: asked.update(options, app=app))
-    monkeypatch.setattr("sys.argv", ["rosace"])
+
+    def run(server, sockets):
+        asked["address"] = sockets[0].getsockname()
+        asked["app"] = server.config.app
+
+    monkeypatch.setattr(main.Settings, "from_env", lambda: settings)
+    monkeypatch.setattr(main.os, "umask", lambda _: None)
+    monkeypatch.setattr(main.uvicorn.Server, "run", run)
+    monkeypatch.setattr("sys.argv", ["rosace", "--port", "0", "--no-open"])
     main.main()
-    assert (asked["host"], asked["port"]) == ("127.0.0.1", 8321)
-    assert asked["app"] == {"phone_port": phone.PORT}
+    host, port = asked["address"]
+    assert host == "127.0.0.1"
+    assert asked["app"].state.phone.port == port + 1
 
 
 def test_only_home_addresses_are_used(client, access):

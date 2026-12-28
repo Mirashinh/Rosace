@@ -26,39 +26,35 @@ if [ ${#missing[@]} -gt 0 ]; then
   exit 1
 fi
 
-if curl -sf -m 2 "http://127.0.0.1:$PORT/api/health" >/dev/null; then
-  echo "Rosace is already running at http://127.0.0.1:$PORT"
-  [ $OPEN = 1 ] && open "http://127.0.0.1:$PORT"
-  exit 0
-fi
-
 echo "Checking dependencies..."
 uv sync --project backend --quiet
 if [ ! -d frontend/node_modules ] || [ frontend/package-lock.json -nt frontend/node_modules/.package-lock.json ]; then
   npm --prefix frontend ci --no-audit --no-fund
 fi
 
-URL="http://127.0.0.1:$PORT"
+LAUNCH=(--port "$PORT")
+if [ $OPEN = 0 ]; then LAUNCH+=(--no-open); fi
 if [ $DEV = 1 ]; then
-  URL="http://127.0.0.1:5173"
-elif [ ! -f frontend/dist/index.html ] ||
-  [ -n "$(find frontend/src frontend/public frontend/index.html frontend/package.json frontend/vite.config.ts -newer frontend/dist/index.html -print -quit)" ]; then
-  echo "Building the interface..."
-  npm --prefix frontend run build --silent -- --logLevel warn
-fi
-
-if [ $OPEN = 1 ]; then
-  (for _ in $(seq 60); do
-    curl -sf -m 1 -o /dev/null "$URL" && open "$URL" && break
+  vite_log=$(mktemp)
+  (cd frontend && NO_COLOR=1 exec node node_modules/vite/bin/vite.js) >"$vite_log" 2>&1 &
+  vite_pid=$!
+  trap 'kill "$vite_pid" 2>/dev/null || true; rm -f "$vite_log"' EXIT
+  for _ in $(seq 60); do
+    if grep -q 'Local:.*http://127\.0\.0\.1:5173/' "$vite_log" || ! kill -0 "$vite_pid" 2>/dev/null; then
+      break
+    fi
     sleep 0.5
-  done) &
-fi
-
-echo "Rosace: $URL  (Ctrl+C to stop)"
-if [ $DEV = 1 ]; then
-  trap 'kill 0' EXIT
-  npm --prefix frontend run dev &
-  uv run --project backend rosace --port $PORT
+  done
+  cat "$vite_log"
+  if ! grep -q 'Local:.*http://127\.0\.0\.1:5173/' "$vite_log"; then
+    exit 1
+  fi
+  uv run --project backend rosace "${LAUNCH[@]}" --dev-port 5173
 else
-  exec uv run --project backend rosace --port $PORT
+  if [ ! -f frontend/dist/index.html ] ||
+    [ -n "$(find frontend/src frontend/public frontend/index.html frontend/package.json frontend/vite.config.ts -newer frontend/dist/index.html -print -quit)" ]; then
+    echo "Building the interface..."
+    npm --prefix frontend run build --silent -- --logLevel warn
+  fi
+  exec uv run --project backend rosace "${LAUNCH[@]}"
 fi

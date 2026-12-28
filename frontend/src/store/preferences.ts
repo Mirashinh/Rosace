@@ -1,5 +1,7 @@
 import type { ChordLevel, TabReading } from '@/api/types';
 
+import { profileKey } from '@/api/session';
+
 export type View = 'chords' | 'tab';
 export type VideoSize = 'small' | 'large' | 'hidden';
 
@@ -38,12 +40,11 @@ const DEFAULTS: Preferences = {
   lastSongId: null,
   knowsYouTubeTerms: false,
 };
-const KEY = 'rosace';
-const EARLIER_KEY = 'guitar-ai';
+const KEY = profileKey('rosace');
 
 export function readPreferences(): Preferences {
   try {
-    const saved = localStorage.getItem(KEY) ?? localStorage.getItem(EARLIER_KEY) ?? '{}';
+    const saved = localStorage.getItem(KEY) ?? '{}';
     const found = { ...DEFAULTS, ...JSON.parse(saved) } as Preferences;
     // Choices that an earlier version offered.
     if (!['simple', 'beginner'].includes(found.chordLevel)) found.chordLevel = 'simple';
