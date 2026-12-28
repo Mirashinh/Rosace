@@ -1,10 +1,9 @@
 <p align="center"><img src="frontend/public/icon.svg" width="80" alt=""></p>
 <h1 align="center">Rosace</h1>
-<p align="center">Local music analysis and guitar practice for Mac and iPhone.</p>
+<p align="center">On-device AI that detects chords and beats, separates instruments, and drafts guitar tablature from recordings.</p>
 
-Rosace turns an imported recording into a timed chord chart and a first draft of guitar tablature. The Mac app
-runs audio analysis locally, then lets a guitarist slow down, loop a passage, or isolate instruments. The
-paired SwiftUI app saves opened songs for offline practice.
+On Mac, follow a synchronized chord chart, slow down the recording, or loop a passage while playing along.
+The paired SwiftUI app saves opened songs for offline practice on iPhone.
 
 ![Rosace showing a timed chord chart on the Mac](docs/images/chords.jpg)
 
